@@ -86,6 +86,8 @@ tasks.withType<Test> {
 }
 
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
+    // Cap the local server's heap. It uses about 120 MB; uncapped, Java lets it grow to a quarter of RAM.
+    maxHeapSize = "512m"
     val libDir = file("engine/target/server/release").absolutePath
     systemProperty("jna.library.path", libDir)
 }
