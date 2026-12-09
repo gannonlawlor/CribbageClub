@@ -1,3 +1,11 @@
 [tools]
 java = "temurin-21"
 node = "22"
+
+[tasks.api]
+description = "Run the API on port 8080 (needs DATABASE_URL, DATABASE_PASSWORD and JWT_SECRET set)"
+run = "./gradlew bootRun"
+
+[tasks.stop]
+description = "Stop the local API on port 8080"
+run = "lsof -a -c java -ti tcp:8080 -sTCP:LISTEN | xargs kill 2>/dev/null || true"
