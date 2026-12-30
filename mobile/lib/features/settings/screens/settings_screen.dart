@@ -7,6 +7,7 @@ import '../../../core/auth/auth_provider.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../shared/widgets/cc_bottom_nav.dart';
 import '../../game/widgets/game_settings_sheet.dart';
+import '../../tutorial/state/tutorial_progress_provider.dart';
 
 /// Settings tab (design comp 3d): grouped sections with caption headers.
 class SettingsScreen extends ConsumerWidget {
@@ -106,6 +107,25 @@ class SettingsScreen extends ConsumerWidget {
                           : 'Choose the four cards you would keep',
                       value: settings.puzzlePickDiscards,
                       onChanged: (v) => notifier.setPuzzlePickDiscards(v),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+
+                const _SectionCaption('Help'),
+                _Group(
+                  children: [
+                    _ValueRow(
+                      label: 'Learn cribbage',
+                      value: ref.watch(tutorialProgressProvider).completed
+                          ? 'Completed'
+                          : 'Not completed',
+                      onTap: () => context.push('/learn'),
+                    ),
+                    _ToggleRow(
+                      label: 'Show on home screen',
+                      value: settings.showLearnTile,
+                      onChanged: (v) => notifier.setShowLearnTile(v),
                     ),
                   ],
                 ),

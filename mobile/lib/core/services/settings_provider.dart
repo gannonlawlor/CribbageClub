@@ -38,6 +38,9 @@ class SettingsState {
   /// Whether the opponent's hand is drawn as cards or as a count.
   final OpponentHandDisplay opponentHandDisplay;
 
+  /// Whether the home screen offers the tutorial.
+  final bool showLearnTile;
+
   const SettingsState({
     this.soundEnabled = true,
     this.hapticsEnabled = true,
@@ -50,6 +53,7 @@ class SettingsState {
     this.animationSpeed = 1.0,
     this.puzzlePickDiscards = false,
     this.opponentHandDisplay = OpponentHandDisplay.cards,
+    this.showLearnTile = true,
   });
 
   SettingsState copyWith({
@@ -64,6 +68,7 @@ class SettingsState {
     double? animationSpeed,
     bool? puzzlePickDiscards,
     OpponentHandDisplay? opponentHandDisplay,
+    bool? showLearnTile,
   }) {
     return SettingsState(
       soundEnabled: soundEnabled ?? this.soundEnabled,
@@ -77,6 +82,7 @@ class SettingsState {
       animationSpeed: animationSpeed ?? this.animationSpeed,
       puzzlePickDiscards: puzzlePickDiscards ?? this.puzzlePickDiscards,
       opponentHandDisplay: opponentHandDisplay ?? this.opponentHandDisplay,
+      showLearnTile: showLearnTile ?? this.showLearnTile,
     );
   }
 
@@ -157,6 +163,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   Future<void> setOpponentHandDisplay(OpponentHandDisplay display) async {
     state = state.copyWith(opponentHandDisplay: display);
     await _service.setOpponentHandDisplay(display.storageKey);
+  }
+
+  Future<void> setShowLearnTile(bool show) async {
+    state = state.copyWith(showLearnTile: show);
+    await _service.setShowLearnTile(show);
   }
 }
 

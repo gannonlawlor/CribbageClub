@@ -18,6 +18,7 @@ import '../features/profile/screens/my_profile_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
 import '../features/replay/screens/replay_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
+import '../features/tutorial/screens/tutorial_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authProvider);
@@ -126,6 +127,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/practice-puzzle',
         pageBuilder: (context, state) =>
             const MaterialPage(child: PracticePuzzleScreen()),
+      ),
+      GoRoute(
+        path: '/learn',
+        pageBuilder: (context, state) =>
+            const MaterialPage(child: TutorialScreen()),
       ),
       GoRoute(
         path: '/settings',

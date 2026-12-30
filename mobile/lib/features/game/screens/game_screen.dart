@@ -24,6 +24,8 @@ import '../../../config/constants.dart';
 import '../../../shared/utils/responsive.dart';
 import '../../../shared/widgets/cc_buttons.dart';
 import '../../../shared/widgets/cc_dialog.dart';
+import '../../tutorial/data/tutorial_deck.dart';
+import '../../tutorial/widgets/tutorial_coach.dart';
 import '../widgets/card_widget.dart';
 import '../widgets/count_block.dart';
 import '../widgets/crib_area.dart';
@@ -828,6 +830,13 @@ class GameScreen extends ConsumerWidget {
                           buildTimers(),
                           buildOpponentHand(),
                           buildMiddleArea(),
+                          if (isTutorialGame(gameId))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: TutorialCoachStrip(gameId: gameId),
+                            ),
                           buildControls(),
                           buildPlayerHand(),
                         ],
@@ -983,6 +992,13 @@ class GameScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (isTutorialGame(gameId))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: _sideInset,
+                      ),
+                      child: TutorialCoachStrip(gameId: gameId),
+                    ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: _sideInset),
                     child: buildControls(),

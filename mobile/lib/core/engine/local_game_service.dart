@@ -51,6 +51,28 @@ class LocalGameService {
     return _processAIActions();
   }
 
+  /// Start the tutorial's guided game: the easy bot deals the first hand from
+  /// [deck], a full 52-card order. Later hands are shuffled as usual.
+  GameState createScriptedGame({
+    required String humanPlayerId,
+    required String humanPlayerName,
+    required List<PlayingCard> deck,
+  }) {
+    final aiPlayerId = 'ai_${Random().nextInt(9000) + 1000}';
+    _engine = rust.engineNewWithDeck(
+      gameId: 'local_tutorial_${DateTime.now().millisecondsSinceEpoch}',
+      player1Id: aiPlayerId,
+      player1Name: 'Bot · Easy',
+      player2Id: humanPlayerId,
+      player2Name: humanPlayerName,
+      deckJson: jsonEncode(deck.map((c) => c.toJson()).toList()),
+    );
+    _aiPlayerId = aiPlayerId;
+    _difficulty = 'easy';
+
+    return _processAIActions();
+  }
+
   GameState applyHumanAction(GameAction action) {
     final actionJson = jsonEncode(action.toJson());
     rust.engineApplyActionJson(engine: _engine!, actionJson: actionJson);

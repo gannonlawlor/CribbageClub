@@ -64,6 +64,7 @@ Future<void> main() async {
       opponentHandDisplay: OpponentHandDisplay.fromStorage(
         saved.opponentHandDisplay,
       ),
+      showLearnTile: saved.showLearnTile,
     ),
   );
 

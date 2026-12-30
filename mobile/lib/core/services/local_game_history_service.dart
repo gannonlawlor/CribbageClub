@@ -60,6 +60,15 @@ class LocalGameHistoryService {
     );
   }
 
+  /// Drops the in-progress game [gameId] without recording a result. Leaves
+  /// any other game alone.
+  Future<void> discardActiveGame(String gameId) async {
+    final active = await getActiveGame();
+    if (active == null || active.gameState.gameId != gameId) return;
+    final prefs = await _preferences;
+    await prefs.remove(_activeGameKey);
+  }
+
   Future<void> saveCompletedGame(GameState gameState) async {
     final prefs = await _preferences;
 
