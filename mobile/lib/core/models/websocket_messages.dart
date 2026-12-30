@@ -37,3 +37,20 @@ class GameErrorMessage with _$GameErrorMessage {
   factory GameErrorMessage.fromJson(Map<String, dynamic> json) =>
       _$GameErrorMessageFromJson(json);
 }
+
+/// GAME_FOUND from the user notification queue, and the data payload of the
+/// matching push: a lobby this player was waiting in became a game.
+@freezed
+class GameFoundMessage with _$GameFoundMessage {
+  const factory GameFoundMessage({
+    required String gameId,
+    String? opponentName,
+
+    /// Lobby the game started from. Null on servers that predate the field.
+    String? lobbyId,
+    int? timestamp,
+  }) = _GameFoundMessage;
+
+  factory GameFoundMessage.fromJson(Map<String, dynamic> json) =>
+      _$GameFoundMessageFromJson(json);
+}

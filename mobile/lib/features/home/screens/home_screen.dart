@@ -20,6 +20,7 @@ import '../../../core/services/local_game_history_provider.dart';
 import '../../../core/services/local_game_history_service.dart';
 import '../../game/state/game_providers.dart';
 import '../../game/widgets/card_widget.dart';
+import '../../lobby/state/matchmaking_provider.dart';
 
 final _isCreatingGameProvider = StateProvider<bool>((ref) => false);
 
@@ -233,13 +234,12 @@ class HomeScreen extends ConsumerWidget {
 
     ref.read(_isCreatingGameProvider.notifier).state = true;
     try {
-      final restClient = ref.read(restClientProvider);
-      final result = await restClient.quickMatch();
+      final match = await ref.read(matchmakingProvider.notifier).start();
       if (context.mounted) {
-        if (result.gameState != null) {
-          context.push('/game/${result.gameState!.gameId}');
-        } else {
-          context.push('/lobby/${result.lobby.id}');
+        if (match.status == MatchmakingStatus.found) {
+          context.push('/game/${match.gameId}');
+        } else if (match.status == MatchmakingStatus.searching) {
+          context.push('/lobby/${match.lobbyId}');
         }
       }
     } catch (e) {

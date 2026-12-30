@@ -51,7 +51,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/game/:gameId',
         pageBuilder: (context, state) {
           final gameId = state.pathParameters['gameId']!;
-          return NoTransitionPage(child: GameScreen(gameId: gameId));
+          return NoTransitionPage(
+            // Keyed so joining a game from inside another starts clean.
+            child: GameScreen(key: ValueKey(gameId), gameId: gameId),
+          );
         },
       ),
       // Everything below is pushed onto the tab root, so it gets a MaterialPage

@@ -11,6 +11,7 @@ import '../../../shared/widgets/cc_buttons.dart';
 import '../../../shared/widgets/cc_screen.dart';
 import '../../../shared/widgets/cc_swipe_back.dart';
 import '../../../shared/utils/navigation.dart';
+import '../state/matchmaking_provider.dart';
 
 class LobbyWaitingScreen extends ConsumerStatefulWidget {
   final String lobbyId;
@@ -31,9 +32,17 @@ class _LobbyWaitingScreenState extends ConsumerState<LobbyWaitingScreen> {
   bool _justCopied = false;
   Timer? _copyTimer;
 
+  /// This is the full-size view of the app-wide quick-match search, which
+  /// [matchmakingProvider] owns and which outlives this screen. Any other lobby
+  /// is polled here, and left when the screen is.
+  late final bool _isSearch;
+  bool _leaving = false;
+
   @override
   void initState() {
     super.initState();
+    _isSearch = ref.read(matchmakingProvider).lobbyId == widget.lobbyId;
+    if (_isSearch) return;
     _fetchLobby();
     _pollTimer = Timer.periodic(
       const Duration(seconds: 3),
@@ -82,6 +91,69 @@ class _LobbyWaitingScreenState extends ConsumerState<LobbyWaitingScreen> {
     if (mounted) context.backOrHome();
   }
 
+  void _cancelSearch() {
+    _leaving = true;
+    ref.read(matchmakingProvider.notifier).cancel();
+    context.backOrHome();
+  }
+
+  void _leaveEndedSearch() {
+    _leaving = true;
+    ref.read(matchmakingProvider.notifier).clear();
+    context.backOrHome();
+  }
+
+  void _openFoundGame(String gameId) {
+    if (_leaving) return;
+    _leaving = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(matchmakingProvider.notifier).gameOpened(gameId);
+      context.pushReplacement('/game/$gameId');
+    });
+  }
+
+  Widget _buildSearch(BuildContext context) {
+    final match = ref.watch(matchmakingProvider);
+    final auth = ref.watch(authProvider);
+
+    // Only while this is the visible screen; elsewhere the overlay offers it.
+    if (match.status == MatchmakingStatus.found &&
+        match.lobbyId == widget.lobbyId &&
+        (ModalRoute.of(context)?.isCurrent ?? true)) {
+      _openFoundGame(match.gameId!);
+    }
+
+    final ended =
+        !_leaving &&
+        (match.status == MatchmakingStatus.expired ||
+            match.status == MatchmakingStatus.idle);
+    if (ended) {
+      return CcMessage(
+        title: 'This search expired',
+        detail: 'No opponent turned up in time.',
+        action: 'Back to home',
+        onAction: _leaveEndedSearch,
+      );
+    }
+
+    // The only player in a search is the one searching.
+    return _buildLobbyContent(
+      Lobby(
+        id: widget.lobbyId,
+        name: 'Quick Game',
+        createdAt: '',
+        players: [
+          LobbyPlayer(
+            id: auth.userId ?? '',
+            name: auth.username ?? 'You',
+            joinedAt: '',
+          ),
+        ],
+      ),
+    );
+  }
+
   void _copyCode(String code) {
     Clipboard.setData(ClipboardData(text: code));
     setState(() => _justCopied = true);
@@ -96,9 +168,11 @@ class _LobbyWaitingScreenState extends ConsumerState<LobbyWaitingScreen> {
     final colors = context.appColors;
     final lobby = _lobby;
     final isPrivate = lobby?.inviteCode != null;
+    // Going back from a search leaves it running.
+    final onBack = _isSearch ? () => context.backOrHome() : _leaveLobby;
 
     return CcSwipeBack(
-      onBack: _leaveLobby,
+      onBack: onBack,
       child: Scaffold(
         backgroundColor: colors.scaffoldBg,
         body: SafeArea(
@@ -109,10 +183,12 @@ class _LobbyWaitingScreenState extends ConsumerState<LobbyWaitingScreen> {
                 children: [
                   CcScreenHeader(
                     title: isPrivate ? 'Private game' : 'Finding a game',
-                    onBack: _leaveLobby,
+                    onBack: onBack,
                   ),
                   Expanded(
-                    child: _isLoading
+                    child: _isSearch
+                        ? _buildSearch(context)
+                        : _isLoading
                         ? const Center(child: CircularProgressIndicator())
                         : _error != null
                         ? CcMessage(
@@ -220,12 +296,12 @@ class _LobbyWaitingScreenState extends ConsumerState<LobbyWaitingScreen> {
           child: SizedBox(
             width: 200,
             child: CcSecondaryButton(
-              label: 'Leave',
+              label: _isSearch ? 'Cancel search' : 'Leave',
               height: 40,
               fontSize: 13,
               filled: false,
               labelColor: colors.error,
-              onPressed: _leaveLobby,
+              onPressed: _isSearch ? _cancelSearch : _leaveLobby,
             ),
           ),
         ),
