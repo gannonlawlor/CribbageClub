@@ -38,8 +38,7 @@ class FriendService(
     private val friendshipRepository: FriendshipRepository,
     private val userRepository: UserRepository,
     private val sessionRegistry: WebSocketSessionRegistry,
-    private val notificationService: NotificationWebSocketService,
-    private val pushNotificationService: PushNotificationService,
+    private val userNotificationService: UserNotificationService,
     private val achievementService: AchievementService
 ) {
     private val logger = LoggerFactory.getLogger(FriendService::class.java)
@@ -93,23 +92,19 @@ class FriendService(
         friendshipRepository.save(entity)
         logger.info("Friend request sent from {} to {}", requesterId, addressee.id)
 
-        // Send WebSocket notification to addressee
-        notificationService.sendFriendRequestNotification(
+        userNotificationService.notify(
             addressee.id!!,
             FriendRequestNotification(
                 friendshipId = entity.id,
                 fromUserId = requesterId,
                 fromUsername = requester.username,
                 fromDisplayName = requester.displayName
+            ),
+            PushSpec(
+                "Friend Request",
+                "${requester.displayName ?: requester.username} sent you a friend request",
+                mapOf("type" to FRIEND_REQUEST, "friendshipId" to entity.id)
             )
-        )
-
-        // Send push notification if addressee is offline
-        pushNotificationService.sendIfOffline(
-            addressee.id!!,
-            "Friend Request",
-            "${requester.displayName ?: requester.username} sent you a friend request",
-            mapOf("type" to "FRIEND_REQUEST", "friendshipId" to entity.id)
         )
 
         return FriendRequestInfo(
@@ -132,6 +127,7 @@ class FriendService(
         entity.updatedAt = Instant.now()
         friendshipRepository.save(entity)
         logger.info("Friend request {} accepted by {}", friendshipId, userId)
+        userNotificationService.markFriendRequestHandled(userId, friendshipId)
 
         val accepter = userRepository.findById(userId).orElseThrow {
             IllegalArgumentException("User not found")
@@ -140,8 +136,7 @@ class FriendService(
             IllegalArgumentException("Friend user not found")
         }
 
-        // Send WebSocket notification to the original requester
-        notificationService.sendFriendAcceptedNotification(
+        userNotificationService.notify(
             entity.requesterId,
             FriendAcceptedNotification(
                 friendshipId = friendshipId,
@@ -176,6 +171,7 @@ class FriendService(
 
         friendshipRepository.delete(entity)
         logger.info("Friend request {} declined by {}", friendshipId, userId)
+        userNotificationService.markFriendRequestHandled(userId, friendshipId)
     }
 
     fun getIncomingRequests(userId: String): List<FriendRequestInfo> {
@@ -229,6 +225,8 @@ class FriendService(
 
         friendshipRepository.delete(entity)
         logger.info("Friendship {} removed by {}", friendshipId, userId)
+        // It may have been a request that was never answered.
+        userNotificationService.markFriendRequestHandled(entity.addresseeId, friendshipId)
     }
 
     fun areFriends(userA: String, userB: String): Boolean {

@@ -10,13 +10,10 @@ import com.jackabee.cribbageclubserver.repository.AchievementProgressRepository
 import com.jackabee.cribbageclubserver.repository.PlayerAchievementRepository
 import com.jackabee.cribbageclubserver.websocket.AchievementSummary
 import com.jackabee.cribbageclubserver.websocket.AchievementUnlockedNotification
-import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.transaction.support.TransactionSynchronization
-import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant
 import java.util.UUID
 
@@ -34,8 +31,7 @@ class AchievementService(
     private val achievementProgressRepository: AchievementProgressRepository,
     private val playerStatsService: PlayerStatsService,
     private val historyEvaluator: AchievementHistoryEvaluator,
-    private val notificationService: NotificationWebSocketService,
-    private val pushNotificationService: PushNotificationService
+    private val userNotificationService: UserNotificationService
 ) {
     private val logger = LoggerFactory.getLogger(AchievementService::class.java)
 
@@ -44,8 +40,8 @@ class AchievementService(
      * newly awarded achievements. AI players never earn; guests earn normally
      * (guest upgrade keeps the user id, so their unlocks survive).
      *
-     * Notification goes out after commit so a client reacting to it always
-     * finds the rows it was told about.
+     * The feed entry is stored with the awards, and the message goes out after
+     * commit so a client reacting to it always finds the rows it was told about.
      */
     @Transactional
     fun award(userId: String, keys: Set<Achievement>, gameId: String? = null): List<Achievement> {
@@ -78,7 +74,7 @@ class AchievementService(
 
         if (newlyAwarded.isNotEmpty()) {
             logger.info("Awarded {} to {}", newlyAwarded.map { it.name }, userId)
-            notifyAfterCommit(userId, newlyAwarded)
+            notifyUnlocked(userId, newlyAwarded)
         }
         return newlyAwarded
     }
@@ -211,15 +207,11 @@ class AchievementService(
         achievementProgressRepository.findById(userId)
             .orElse(AchievementProgressEntity(userId = userId))
 
-    /**
-     * WS + push after the surrounding transaction commits, so a client that
-     * fetches on the notification sees the new rows. Falls back to immediate
-     * delivery when no transaction is active.
-     */
-    private fun notifyAfterCommit(userId: String, achievements: List<Achievement>) {
-        val send = {
-            try {
-                val summaries = achievements.map {
+    private fun notifyUnlocked(userId: String, achievements: List<Achievement>) {
+        userNotificationService.notify(
+            userId,
+            AchievementUnlockedNotification(
+                achievements = achievements.map {
                     AchievementSummary(
                         key = it.name,
                         name = it.displayName,
@@ -227,32 +219,15 @@ class AchievementService(
                         tier = it.tier.name
                     )
                 }
-                notificationService.sendAchievementUnlockedNotification(
-                    userId,
-                    AchievementUnlockedNotification(achievements = summaries)
+            ),
+            PushSpec(
+                title = "Achievement unlocked!",
+                body = achievements.joinToString(", ") { it.displayName },
+                data = mapOf(
+                    "type" to "ACHIEVEMENT_UNLOCKED",
+                    "keys" to achievements.joinToString(",") { it.name }
                 )
-                pushNotificationService.sendIfOffline(
-                    userId,
-                    title = "Achievement unlocked!",
-                    body = achievements.joinToString(", ") { it.displayName },
-                    data = mapOf(
-                        "type" to "ACHIEVEMENT_UNLOCKED",
-                        "keys" to achievements.joinToString(",") { it.name }
-                    )
-                )
-            } catch (e: Exception) {
-                logger.warn("Failed to send achievement notification to {}: {}", userId, e.message)
-            }
-        }
-
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                object : TransactionSynchronization {
-                    override fun afterCommit() = send()
-                }
             )
-        } else {
-            send()
-        }
+        )
     }
 }

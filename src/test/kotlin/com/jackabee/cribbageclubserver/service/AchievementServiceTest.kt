@@ -12,7 +12,6 @@ import com.jackabee.cribbageclubserver.model.player.Player
 import com.jackabee.cribbageclubserver.repository.AchievementProgressRepository
 import com.jackabee.cribbageclubserver.repository.PlayerAchievementRepository
 import com.jackabee.cribbageclubserver.websocket.AchievementUnlockedNotification
-import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -43,10 +42,7 @@ class AchievementServiceTest {
     private lateinit var playerStatsService: PlayerStatsService
 
     @Mock
-    private lateinit var notificationService: NotificationWebSocketService
-
-    @Mock
-    private lateinit var pushNotificationService: PushNotificationService
+    private lateinit var userNotificationService: UserNotificationService
 
     private lateinit var service: AchievementService
 
@@ -60,8 +56,7 @@ class AchievementServiceTest {
             achievementProgressRepository,
             playerStatsService,
             AchievementHistoryEvaluator(),
-            notificationService,
-            pushNotificationService
+            userNotificationService
         )
         // saveAndFlush/save/getStats return non-null (Spring @NonNullApi), so
         // the whenever(mock.call()) form NPEs on Kotlin's intrinsic check —
@@ -140,18 +135,17 @@ class AchievementServiceTest {
         val awarded = service.award(me, setOf(Achievement.FIRST_WIN))
 
         assertTrue(awarded.isEmpty())
-        verify(notificationService, never()).sendAchievementUnlockedNotification(any(), any())
+        verify(userNotificationService, never()).notify(any(), any(), anyOrNull())
     }
 
     @Test
-    fun `award notifies over websocket and push with the new unlocks`() {
+    fun `award notifies with a push for the new unlocks`() {
         service.award(me, setOf(Achievement.FIRST_WIN))
 
         val captor = argumentCaptor<AchievementUnlockedNotification>()
-        verify(notificationService).sendAchievementUnlockedNotification(eq(me), captor.capture())
+        verify(userNotificationService).notify(eq(me), captor.capture(), argThat { data["keys"] == "FIRST_WIN" })
         assertEquals("ACHIEVEMENT_UNLOCKED", captor.firstValue.type)
         assertEquals(Achievement.FIRST_WIN.name, captor.firstValue.achievements.single().key)
-        verify(pushNotificationService).sendIfOffline(eq(me), any(), any(), any())
     }
 
     @Test

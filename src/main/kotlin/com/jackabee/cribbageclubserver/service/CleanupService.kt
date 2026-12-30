@@ -10,7 +10,8 @@ import java.time.temporal.ChronoUnit
 @Service
 class CleanupService(
     private val gameService: GameService,
-    private val lobbyService: LobbyService
+    private val lobbyService: LobbyService,
+    private val userNotificationService: UserNotificationService
 ) {
     private val logger = LoggerFactory.getLogger(CleanupService::class.java)
 
@@ -35,5 +36,17 @@ class CleanupService(
         if (removedLobbies.isNotEmpty()) {
             logger.info("Cleaned up {} inactive lobbies: {}", removedLobbies.size, removedLobbies)
         }
+    }
+
+    @Scheduled(cron = "\${cleanup.notifications.cron:0 30 4 * * *}")
+    fun purgeOldNotifications() {
+        val purged = userNotificationService.purgeRead(Instant.now().minus(READ_NOTIFICATION_DAYS, ChronoUnit.DAYS))
+        if (purged > 0) {
+            logger.info("Deleted {} read notifications older than {} days", purged, READ_NOTIFICATION_DAYS)
+        }
+    }
+
+    companion object {
+        private const val READ_NOTIFICATION_DAYS = 90L
     }
 }

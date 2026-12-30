@@ -4,7 +4,8 @@ import com.jackabee.cribbageclubserver.model.game.TimeControl
 import com.jackabee.cribbageclubserver.model.lobby.Lobby
 import com.jackabee.cribbageclubserver.service.FriendService
 import com.jackabee.cribbageclubserver.service.LobbyService
-import com.jackabee.cribbageclubserver.service.PushNotificationService
+import com.jackabee.cribbageclubserver.service.PushSpec
+import com.jackabee.cribbageclubserver.service.UserNotificationService
 import com.jackabee.cribbageclubserver.websocket.*
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -17,8 +18,7 @@ import org.springframework.web.bind.annotation.*
 class ChallengeController(
     private val lobbyService: LobbyService,
     private val friendService: FriendService,
-    private val notificationService: NotificationWebSocketService,
-    private val pushNotificationService: PushNotificationService
+    private val userNotificationService: UserNotificationService
 ) {
 
     @Operation(summary = "Create a challenge (invite a friend to play)")
@@ -41,21 +41,18 @@ class ChallengeController(
             request.timeControl?.let { TimeControl.parse(it) }
         )
 
-        notificationService.sendChallengeNotification(
+        userNotificationService.notify(
             request.friendUserId,
             ChallengeNotification(
                 lobbyId = lobby.id,
                 fromUserId = userId,
                 fromUsername = username
+            ),
+            PushSpec(
+                "Game Challenge",
+                "$username challenged you to a game!",
+                mapOf("type" to CHALLENGE_RECEIVED, "lobbyId" to lobby.id)
             )
-        )
-
-        // Send push notification if friend is offline
-        pushNotificationService.sendIfOffline(
-            request.friendUserId,
-            "Game Challenge",
-            "$username challenged you to a game!",
-            mapOf("type" to "CHALLENGE_RECEIVED", "lobbyId" to lobby.id)
         )
 
         return lobby
@@ -80,7 +77,9 @@ class ChallengeController(
             ?: throw IllegalArgumentException("Challenge not found")
         require(lobby.challengedUserId == userId) { "This challenge is not for you" }
 
-        return lobbyService.joinLobbyById(lobbyId, userId, username)
+        val result = lobbyService.joinLobbyById(lobbyId, userId, username)
+        userNotificationService.retractChallenge(userId, lobbyId)
+        return result
     }
 
     @Operation(summary = "Decline a challenge")
@@ -96,9 +95,10 @@ class ChallengeController(
 
         val challengerId = lobby.players.firstOrNull()?.id
         lobbyService.removeLobby(lobbyId)
+        userNotificationService.retractChallenge(userId, lobbyId)
 
         if (challengerId != null) {
-            notificationService.sendChallengeDeclinedNotification(
+            userNotificationService.notify(
                 challengerId,
                 ChallengeDeclinedNotification(
                     lobbyId = lobbyId,
@@ -125,7 +125,8 @@ class ChallengeController(
         lobbyService.removeLobby(lobbyId)
 
         if (challengedUserId != null) {
-            notificationService.sendChallengeCancelledNotification(
+            userNotificationService.retractChallenge(challengedUserId, lobbyId)
+            userNotificationService.notify(
                 challengedUserId,
                 ChallengeCancelledNotification(lobbyId = lobbyId)
             )

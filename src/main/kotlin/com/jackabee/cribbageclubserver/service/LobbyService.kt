@@ -8,7 +8,6 @@ import com.jackabee.cribbageclubserver.model.lobby.LobbyStatus
 import com.jackabee.cribbageclubserver.model.player.Player
 import com.jackabee.cribbageclubserver.repository.LobbyRepository
 import com.jackabee.cribbageclubserver.websocket.GameFoundNotification
-import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
 import com.jackabee.cribbageclubserver.websocket.WebSocketSessionRegistry
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -20,13 +19,12 @@ import java.time.Instant
 import kotlin.random.Random
 
 @Service
-@Suppress("LongParameterList") // Persistence, game start, and both notification channels.
+@Suppress("LongParameterList") // Persistence, game start, and notifications.
 class LobbyService(
     private val gameService: GameService,
     private val lobbyRepository: LobbyRepository,
     private val objectMapper: ObjectMapper,
-    private val notificationService: NotificationWebSocketService,
-    private val pushNotificationService: PushNotificationService,
+    private val userNotificationService: UserNotificationService,
     private val turnTimerService: TurnTimerService,
     private val sessionRegistry: WebSocketSessionRegistry
 ) {
@@ -397,19 +395,18 @@ class LobbyService(
     private fun notifyGameFound(lobby: Lobby, joinerId: String, joinerName: String, gameId: String) {
         for (player in lobby.players) {
             if (player.id != joinerId) {
-                notificationService.sendGameFoundNotification(
+                userNotificationService.notify(
                     player.id,
-                    GameFoundNotification(gameId = gameId, opponentName = joinerName, lobbyId = lobby.id)
-                )
-                pushNotificationService.sendIfOffline(
-                    player.id,
-                    "Game Found!",
-                    "Your match against $joinerName is ready",
-                    mapOf(
-                        "type" to "GAME_FOUND",
-                        "gameId" to gameId,
-                        "lobbyId" to lobby.id,
-                        "opponentName" to joinerName
+                    GameFoundNotification(gameId = gameId, opponentName = joinerName, lobbyId = lobby.id),
+                    PushSpec(
+                        "Game Found!",
+                        "Your match against $joinerName is ready",
+                        mapOf(
+                            "type" to "GAME_FOUND",
+                            "gameId" to gameId,
+                            "lobbyId" to lobby.id,
+                            "opponentName" to joinerName
+                        )
                     )
                 )
             }

@@ -4,7 +4,8 @@ import com.jackabee.cribbageclubserver.entity.FriendshipEntity
 import com.jackabee.cribbageclubserver.entity.UserEntity
 import com.jackabee.cribbageclubserver.repository.FriendshipRepository
 import com.jackabee.cribbageclubserver.repository.UserRepository
-import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
+import com.jackabee.cribbageclubserver.websocket.FriendAcceptedNotification
+import com.jackabee.cribbageclubserver.websocket.FriendRequestNotification
 import com.jackabee.cribbageclubserver.websocket.WebSocketSessionRegistry
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -34,10 +35,7 @@ class FriendServiceTest {
     private lateinit var sessionRegistry: WebSocketSessionRegistry
 
     @Mock
-    private lateinit var notificationService: NotificationWebSocketService
-
-    @Mock
-    private lateinit var pushNotificationService: PushNotificationService
+    private lateinit var userNotificationService: UserNotificationService
 
     @Mock
     private lateinit var achievementService: AchievementService
@@ -146,7 +144,7 @@ class FriendServiceTest {
         verify(friendshipRepository).save(argThat<FriendshipEntity> {
             this.requesterId == "userA" && this.addresseeId == "userB" && this.status == "PENDING"
         })
-        verify(notificationService).sendFriendRequestNotification(eq("userB"), any())
+        verify(userNotificationService).notify(eq("userB"), any<FriendRequestNotification>(), any())
     }
 
     @Test
@@ -223,7 +221,8 @@ class FriendServiceTest {
         assertTrue(result.isOnline)
 
         assertEquals("ACCEPTED", entity.status)
-        verify(notificationService).sendFriendAcceptedNotification(eq("userA"), any())
+        verify(userNotificationService).notify(eq("userA"), any<FriendAcceptedNotification>(), isNull())
+        verify(userNotificationService).markFriendRequestHandled("userB", "fr1")
     }
 
     @Test
@@ -254,6 +253,7 @@ class FriendServiceTest {
         friendService.declineFriendRequest("fr1", "userB")
 
         verify(friendshipRepository).delete(entity)
+        verify(userNotificationService).markFriendRequestHandled("userB", "fr1")
     }
 
     @Test
@@ -298,6 +298,7 @@ class FriendServiceTest {
         friendService.removeFriend("fr1", "userA")
 
         verify(friendshipRepository).delete(entity)
+        verify(userNotificationService).markFriendRequestHandled("userB", "fr1")
     }
 
     @Test

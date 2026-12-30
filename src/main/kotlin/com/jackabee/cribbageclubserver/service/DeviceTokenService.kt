@@ -4,6 +4,7 @@ import com.jackabee.cribbageclubserver.entity.DeviceTokenEntity
 import com.jackabee.cribbageclubserver.repository.DeviceTokenRepository
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
@@ -49,7 +50,8 @@ class DeviceTokenService(
     fun hasTokensForUser(userId: String): Boolean =
         deviceTokenRepository.existsByUserId(userId)
 
-    @Transactional
+    /** In its own transaction: pushes go out after commit, when the caller's can no longer save anything. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     fun removeToken(token: String) {
         deviceTokenRepository.deleteByToken(token)
         logger.debug("Removed stale device token")
