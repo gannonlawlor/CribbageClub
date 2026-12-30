@@ -1,7 +1,11 @@
 import 'package:cribbage_club/config/constants.dart';
 import 'package:cribbage_club/core/models/card.dart';
+import 'package:cribbage_club/core/models/game_history_event.dart';
+import 'package:cribbage_club/core/models/game_state.dart';
+import 'package:cribbage_club/core/models/player.dart';
 import 'package:cribbage_club/core/services/settings_service.dart';
 import 'package:cribbage_club/features/tutorial/data/pegging_drill.dart';
+import 'package:cribbage_club/features/tutorial/data/tutorial_coach_line.dart';
 import 'package:cribbage_club/features/tutorial/data/tutorial_deck.dart';
 import 'package:cribbage_club/features/tutorial/data/tutorial_lessons.dart';
 import 'package:cribbage_club/features/tutorial/data/tutorial_scoring.dart';
@@ -45,7 +49,7 @@ void main() {
       expect(isRun([_c(Rank.queen), _c(Rank.king), _c(Rank.ace)]), isFalse);
     });
 
-    test('scorePegging scores the last card laid', () {
+    test('scorePegging scores the newest card', () {
       int points(List<Rank> pile) =>
           scorePegging([for (final r in pile) _c(r)]).points;
       expect(points([Rank.eight]), 0);
@@ -55,6 +59,20 @@ void main() {
       expect(points([Rank.two, Rank.two, Rank.two, Rank.two]), 12);
       expect(points([Rank.four, Rank.six, Rank.five]), 5); // 15 and a run
       expect(points([Rank.king, Rank.queen, Rank.ace, Rank.king]), 2); // 31
+    });
+
+    test('the last card of the hand scores 1 more, unless it makes 31', () {
+      PegScore score(List<Rank> pile) =>
+          scorePegging([for (final r in pile) _c(r)], handOver: true);
+      expect(score([Rank.eight]).reason, 'the last card for 1');
+      expect(score([Rank.eight, Rank.seven]).points, 3);
+      expect(
+        score([Rank.eight, Rank.seven]).reason,
+        '15 for 2 and the last card for 1',
+      );
+      final thirtyOne = score([Rank.king, Rank.queen, Rank.ace, Rank.king]);
+      expect(thirtyOne.points, 2);
+      expect(thirtyOne.reason, '31 for 2');
     });
 
     test('the run row hides exactly one run of four', () {
@@ -120,13 +138,82 @@ void main() {
         expect(drill.message, contains('You score 31 for 2'));
         expect(drill.count, 4);
         drill.play(held(drill, order.first));
+        expect(drill.message, contains('1 more as the last card'));
         drill.play(held(drill, order.last));
+        expect(drill.message, contains('and the last card for 1'));
         expect(drill.isDone, isTrue);
         expect(drill.count, 18);
-        expect(drill.learnerPoints, 8);
+        expect(drill.learnerPoints, 9);
         expect(drill.opponentPoints, opponent);
       });
     }
+  });
+
+  group('coach on the last card', () {
+    GameState table({
+      List<PlayingCard> mine = const [],
+      List<PlayingCard> theirs = const [],
+      required List<PlayingCard> pile,
+      String lastPlayer = 'ai_1',
+    }) => GameState(
+      gameId: 'local_tutorial_1',
+      players: [
+        Player(id: 'ai_1', name: 'Bot', hand: theirs),
+        Player(id: 'me', name: 'Player', hand: mine),
+      ],
+      currentPlayerId: 'me',
+      stage: GameStage.pegging,
+      playedCards: pile,
+      peggingCount: countOf(pile),
+      history: [
+        const GameHistoryEvent.roundStarted(roundNumber: 1),
+        GameHistoryEvent.cardPlayed(
+          playerId: lastPlayer,
+          card: _c(Rank.king),
+          newCount: countOf(pile),
+          pointsScored: 0,
+        ),
+      ],
+    );
+    final twenty = [_c(Rank.king), _c(Rank.queen)];
+
+    test('names its point before it is laid', () {
+      expect(
+        tutorialCoachLine(table(mine: [_c(Rank.four)], pile: twenty), 'me'),
+        'The count is 20. Your 4 scores the last card for 1.',
+      );
+      expect(
+        tutorialCoachLine(table(mine: [_c(Rank.four)], pile: []), 'me'),
+        'The count starts again. Yours is the last card of the hand, for 1.',
+      );
+    });
+
+    test('promises nothing while the opponent holds a card', () {
+      final gs = table(
+        mine: [_c(Rank.four)],
+        theirs: [_c(Rank.two)],
+        pile: twenty,
+      );
+      expect(tutorialCoachLine(gs, 'me'), contains('Nothing scores here'));
+    });
+
+    test('says who laid it', () {
+      expect(
+        tutorialCoachLine(table(pile: twenty), 'me'),
+        startsWith('Your opponent laid the last card, for 1.'),
+      );
+      expect(
+        tutorialCoachLine(table(pile: twenty, lastPlayer: 'me'), 'me'),
+        startsWith('You laid the last card, for 1.'),
+      );
+      expect(
+        tutorialCoachLine(
+          table(pile: [...twenty, _c(Rank.ace), _c(Rank.jack)]),
+          'me',
+        ),
+        startsWith('The last card made 31, for 2.'),
+      );
+    });
   });
 
   test('no copy uses an exclamation point', () {

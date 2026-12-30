@@ -34,7 +34,10 @@ class PeggingDrill {
   void play(PlayingCard card) {
     if (!hand.contains(card)) return;
     final next = [...pile, card];
-    final score = scorePegging(next);
+    final score = scorePegging(
+      next,
+      handOver: hand.length == 1 && _opponent.isEmpty,
+    );
 
     final target = switch (hand.length) {
       4 => 15,
@@ -78,6 +81,7 @@ class PeggingDrill {
     ].join(' ');
     message += target == 15
         ? '. The count is $count. Find the card that makes 31.'
-        : '. Your last card extends the run.';
+        : '. Your last card extends the run, and scores 1 more as the '
+              'last card of the hand.';
   }
 }

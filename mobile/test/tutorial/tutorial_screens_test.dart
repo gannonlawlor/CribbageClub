@@ -66,7 +66,7 @@ void main() {
     for (final i in [2, 3, 0, 1]) {
       await _tap(tester, _card(peggingLearnerCards[i]));
     }
-    expect(find.textContaining('You pegged 8'), findsOneWidget);
+    expect(find.textContaining('You pegged 9'), findsOneWidget);
     await _tap(tester, find.text('Continue'));
 
     await _tap(tester, find.text('0'));

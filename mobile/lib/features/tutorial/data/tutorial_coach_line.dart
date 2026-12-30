@@ -46,7 +46,7 @@ String tutorialCoachLine(GameState gs, String playerId) {
           : 'Your opponent cuts. The card turned up joins every hand.';
 
     case GameStage.pegging:
-      return _peggingLine(gs, me.hand, myTurn, round);
+      return _peggingLine(gs, playerId, me.hand, myTurn, round);
 
     case GameStage.counting:
       final counts = round.whereType<HandCounted>().toList();
@@ -74,6 +74,7 @@ String tutorialCoachLine(GameState gs, String playerId) {
 
 String _peggingLine(
   GameState gs,
+  String playerId,
   List<PlayingCard> hand,
   bool myTurn,
   List<GameHistoryEvent> round,
@@ -92,14 +93,25 @@ String _peggingLine(
         : 'The cut is the ${cut.rank.display}${cut.suit.symbol}.$heels $lead';
   }
   if (gs.players.every((p) => p.hand.isEmpty)) {
-    return 'Every card is down. The hands are counted next.';
+    final last = plays.last;
+    final down = last.newCount == 31
+        ? 'The last card made 31, for 2.'
+        : last.playerId == playerId
+        ? 'You laid the last card, for 1.'
+        : 'Your opponent laid the last card, for 1.';
+    return '$down The hands are counted next.';
   }
 
   final count = gs.peggingCount;
   if (count == 31) return '31 for 2. The count starts again at zero.';
   if (!myTurn) return 'The count is $count. Your opponent is playing.';
   if (hand.isEmpty) return 'You have no cards left, so you say Go.';
-  if (count == 0) return 'The count starts again. You lead.';
+  final isLastCard = gs.players.fold(0, (n, p) => n + p.hand.length) == 1;
+  if (count == 0) {
+    return isLastCard
+        ? 'The count starts again. Yours is the last card of the hand, for 1.'
+        : 'The count starts again. You lead.';
+  }
 
   final playable = hand.where((c) => c.rank.peggingValue + count <= 31);
   if (playable.isEmpty) {
@@ -110,7 +122,7 @@ String _peggingLine(
   PlayingCard? best;
   var bestScore = const PegScore(0, '');
   for (final card in playable) {
-    final score = scorePegging([...gs.playedCards, card]);
+    final score = scorePegging([...gs.playedCards, card], handOver: isLastCard);
     if (score.points > bestScore.points) {
       best = card;
       bestScore = score;

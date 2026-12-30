@@ -373,7 +373,11 @@ class GameScreen extends ConsumerWidget {
         final currentGs = current.gameState;
         if (currentGs == null ||
             currentGs.stage != GameStage.pegging ||
-            currentGs.currentPlayerId != playerId) {
+            currentGs.currentPlayerId != playerId ||
+            _canPlayAnyCard(
+              currentGs.players.firstWhere((p) => p.id == playerId).hand,
+              currentGs.peggingCount,
+            )) {
           return;
         }
 

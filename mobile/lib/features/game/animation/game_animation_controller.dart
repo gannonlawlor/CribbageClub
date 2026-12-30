@@ -75,7 +75,7 @@ class GameAnimationController extends ChangeNotifier {
             if (pointsScored > 0) {
               scoringContext[playerId] = _ScoringContext(
                 source: ScoreSource.go,
-                reason: 'Last card',
+                reason: 'Go',
               );
             }
           case HandCounted(:final playerId, :final scoreBreakdown):

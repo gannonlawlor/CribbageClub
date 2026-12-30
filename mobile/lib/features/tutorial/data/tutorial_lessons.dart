@@ -90,8 +90,10 @@ const tutorialLessons = [
           'cannot pass 31. Making 15 or 31 scores 2. Pairs and runs score '
           'when the cards land one after another.',
       'If none of your cards fit, you say Go and your opponent plays on '
-          'while they can. Whoever laid the last card scores 1, and the '
-          'count starts again.',
+          'while they can. When neither of you can play, whoever laid the '
+          'last card scores 1 and the count starts again.',
+      'The last card of the hand also scores 1. If it makes 31, it scores '
+          'the 2 for 31 and nothing more.',
     ],
     visual: LessonVisual.pegging,
     hasExercise: true,

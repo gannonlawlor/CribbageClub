@@ -24,9 +24,10 @@ class PegScore {
   const PegScore(this.points, this.reason);
 }
 
-/// Scores the last card of [pile], the cards of the current count in order.
-/// Mirrors `calculate_pegging_score` in the engine.
-PegScore scorePegging(List<PlayingCard> pile) {
+/// Scores the newest card of [pile], the cards of the current count in order.
+/// [handOver] is true when neither player has a card left after it. Mirrors
+/// `score_pegging_play` in the engine.
+PegScore scorePegging(List<PlayingCard> pile, {bool handOver = false}) {
   final parts = <String>[];
   var points = 0;
   void add(int value, String label) {
@@ -48,6 +49,7 @@ PegScore scorePegging(List<PlayingCard> pile) {
       break;
     }
   }
+  if (handOver && count != 31) add(1, 'the last card');
   return PegScore(points, parts.join(' and '));
 }
 
