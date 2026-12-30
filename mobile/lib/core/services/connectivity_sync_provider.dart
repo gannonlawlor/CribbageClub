@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/game/state/game_providers.dart';
 import '../auth/auth_provider.dart';
+import '../providers/app_lifecycle_provider.dart';
 import '../providers/push_notification_provider.dart';
 import 'analysis_cache_service.dart';
 import 'local_game_history_provider.dart';
@@ -29,8 +30,11 @@ final connectivitySyncProvider = Provider<void>((ref) {
       if (isLoggedIn) {
         debugPrint('[ConnectivitySync] Connectivity restored, syncing...');
 
-        // 1. Reconnect WebSocket
-        ref.read(webSocketClientProvider).reconnectIfNeeded();
+        // 1. Reconnect WebSocket. Not from the background, where a live socket
+        // would stop the server sending pushes.
+        if (ref.read(appLifecycleProvider) != AppLifecycleState.paused) {
+          ref.read(webSocketClientProvider).reconnectIfNeeded();
+        }
 
         // 2. Re-register push token if needed
         ref.read(pushNotificationServiceProvider).reRegisterTokenIfNeeded();

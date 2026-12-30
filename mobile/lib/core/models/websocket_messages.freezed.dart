@@ -594,3 +594,238 @@ abstract class _GameErrorMessage implements GameErrorMessage {
   _$$GameErrorMessageImplCopyWith<_$GameErrorMessageImpl> get copyWith =>
       throw _privateConstructorUsedError;
 }
+
+GameFoundMessage _$GameFoundMessageFromJson(Map<String, dynamic> json) {
+  return _GameFoundMessage.fromJson(json);
+}
+
+/// @nodoc
+mixin _$GameFoundMessage {
+  String get gameId => throw _privateConstructorUsedError;
+  String? get opponentName => throw _privateConstructorUsedError;
+
+  /// Lobby the game started from. Null on servers that predate the field.
+  String? get lobbyId => throw _privateConstructorUsedError;
+  int? get timestamp => throw _privateConstructorUsedError;
+
+  /// Serializes this GameFoundMessage to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of GameFoundMessage
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $GameFoundMessageCopyWith<GameFoundMessage> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $GameFoundMessageCopyWith<$Res> {
+  factory $GameFoundMessageCopyWith(
+    GameFoundMessage value,
+    $Res Function(GameFoundMessage) then,
+  ) = _$GameFoundMessageCopyWithImpl<$Res, GameFoundMessage>;
+  @useResult
+  $Res call({
+    String gameId,
+    String? opponentName,
+    String? lobbyId,
+    int? timestamp,
+  });
+}
+
+/// @nodoc
+class _$GameFoundMessageCopyWithImpl<$Res, $Val extends GameFoundMessage>
+    implements $GameFoundMessageCopyWith<$Res> {
+  _$GameFoundMessageCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of GameFoundMessage
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? gameId = null,
+    Object? opponentName = freezed,
+    Object? lobbyId = freezed,
+    Object? timestamp = freezed,
+  }) {
+    return _then(
+      _value.copyWith(
+            gameId: null == gameId
+                ? _value.gameId
+                : gameId // ignore: cast_nullable_to_non_nullable
+                      as String,
+            opponentName: freezed == opponentName
+                ? _value.opponentName
+                : opponentName // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            lobbyId: freezed == lobbyId
+                ? _value.lobbyId
+                : lobbyId // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            timestamp: freezed == timestamp
+                ? _value.timestamp
+                : timestamp // ignore: cast_nullable_to_non_nullable
+                      as int?,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$GameFoundMessageImplCopyWith<$Res>
+    implements $GameFoundMessageCopyWith<$Res> {
+  factory _$$GameFoundMessageImplCopyWith(
+    _$GameFoundMessageImpl value,
+    $Res Function(_$GameFoundMessageImpl) then,
+  ) = __$$GameFoundMessageImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    String gameId,
+    String? opponentName,
+    String? lobbyId,
+    int? timestamp,
+  });
+}
+
+/// @nodoc
+class __$$GameFoundMessageImplCopyWithImpl<$Res>
+    extends _$GameFoundMessageCopyWithImpl<$Res, _$GameFoundMessageImpl>
+    implements _$$GameFoundMessageImplCopyWith<$Res> {
+  __$$GameFoundMessageImplCopyWithImpl(
+    _$GameFoundMessageImpl _value,
+    $Res Function(_$GameFoundMessageImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of GameFoundMessage
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? gameId = null,
+    Object? opponentName = freezed,
+    Object? lobbyId = freezed,
+    Object? timestamp = freezed,
+  }) {
+    return _then(
+      _$GameFoundMessageImpl(
+        gameId: null == gameId
+            ? _value.gameId
+            : gameId // ignore: cast_nullable_to_non_nullable
+                  as String,
+        opponentName: freezed == opponentName
+            ? _value.opponentName
+            : opponentName // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        lobbyId: freezed == lobbyId
+            ? _value.lobbyId
+            : lobbyId // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        timestamp: freezed == timestamp
+            ? _value.timestamp
+            : timestamp // ignore: cast_nullable_to_non_nullable
+                  as int?,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$GameFoundMessageImpl implements _GameFoundMessage {
+  const _$GameFoundMessageImpl({
+    required this.gameId,
+    this.opponentName,
+    this.lobbyId,
+    this.timestamp,
+  });
+
+  factory _$GameFoundMessageImpl.fromJson(Map<String, dynamic> json) =>
+      _$$GameFoundMessageImplFromJson(json);
+
+  @override
+  final String gameId;
+  @override
+  final String? opponentName;
+
+  /// Lobby the game started from. Null on servers that predate the field.
+  @override
+  final String? lobbyId;
+  @override
+  final int? timestamp;
+
+  @override
+  String toString() {
+    return 'GameFoundMessage(gameId: $gameId, opponentName: $opponentName, lobbyId: $lobbyId, timestamp: $timestamp)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$GameFoundMessageImpl &&
+            (identical(other.gameId, gameId) || other.gameId == gameId) &&
+            (identical(other.opponentName, opponentName) ||
+                other.opponentName == opponentName) &&
+            (identical(other.lobbyId, lobbyId) || other.lobbyId == lobbyId) &&
+            (identical(other.timestamp, timestamp) ||
+                other.timestamp == timestamp));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, gameId, opponentName, lobbyId, timestamp);
+
+  /// Create a copy of GameFoundMessage
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$GameFoundMessageImplCopyWith<_$GameFoundMessageImpl> get copyWith =>
+      __$$GameFoundMessageImplCopyWithImpl<_$GameFoundMessageImpl>(
+        this,
+        _$identity,
+      );
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$GameFoundMessageImplToJson(this);
+  }
+}
+
+abstract class _GameFoundMessage implements GameFoundMessage {
+  const factory _GameFoundMessage({
+    required final String gameId,
+    final String? opponentName,
+    final String? lobbyId,
+    final int? timestamp,
+  }) = _$GameFoundMessageImpl;
+
+  factory _GameFoundMessage.fromJson(Map<String, dynamic> json) =
+      _$GameFoundMessageImpl.fromJson;
+
+  @override
+  String get gameId;
+  @override
+  String? get opponentName;
+
+  /// Lobby the game started from. Null on servers that predate the field.
+  @override
+  String? get lobbyId;
+  @override
+  int? get timestamp;
+
+  /// Create a copy of GameFoundMessage
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$GameFoundMessageImplCopyWith<_$GameFoundMessageImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}

@@ -316,6 +316,18 @@ class RestClient {
     return JoinByCodeResult.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// The caller's outstanding quick-match search, or the game it turned into.
+  /// Null when there is neither.
+  Future<Lobby?> getMyQuickMatch() async {
+    try {
+      final response = await _dio.get('/api/lobbies/quick-match/mine');
+      return Lobby.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
   Future<List<Lobby>> listPublicLobbies() async {
     final response = await _dio.get('/api/lobbies/public');
     final list = response.data as List<dynamic>;

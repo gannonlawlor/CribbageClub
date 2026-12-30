@@ -204,7 +204,23 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(error: null);
   }
 
+  final List<Future<void> Function()> _beforeLogout = [];
+
+  /// Registers work that still needs the session's token, run before [logout]
+  /// clears it. Returns a callback that removes it.
+  void Function() addBeforeLogout(Future<void> Function() action) {
+    _beforeLogout.add(action);
+    return () => _beforeLogout.remove(action);
+  }
+
   Future<void> logout() async {
+    try {
+      await Future.wait(
+        _beforeLogout.map((action) => action()),
+      ).timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Best effort: being offline must not stop anyone signing out.
+    }
     await _authService.clearAuth();
     state = const AuthState();
   }

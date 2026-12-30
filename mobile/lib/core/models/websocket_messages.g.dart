@@ -49,3 +49,21 @@ Map<String, dynamic> _$$GameErrorMessageImplToJson(
   'error': instance.error,
   'timestamp': instance.timestamp,
 };
+
+_$GameFoundMessageImpl _$$GameFoundMessageImplFromJson(
+  Map<String, dynamic> json,
+) => _$GameFoundMessageImpl(
+  gameId: json['gameId'] as String,
+  opponentName: json['opponentName'] as String?,
+  lobbyId: json['lobbyId'] as String?,
+  timestamp: (json['timestamp'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$$GameFoundMessageImplToJson(
+  _$GameFoundMessageImpl instance,
+) => <String, dynamic>{
+  'gameId': instance.gameId,
+  'opponentName': instance.opponentName,
+  'lobbyId': instance.lobbyId,
+  'timestamp': instance.timestamp,
+};

@@ -25,7 +25,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Default monochrome status-bar icon for FCM push notifications. -->
+        <!-- Status bar icon for pushes. Without it Android masks the launcher
+             icon into a solid square. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
             android:resource="@drawable/ic_notification"/>

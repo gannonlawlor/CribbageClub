@@ -142,9 +142,10 @@ class GameNotifier extends StateNotifier<GameNotifierState> {
 
     if (_wsClient.isConnected) {
       state = state.copyWith(connectionStatus: ConnectionStatus.connected);
-      _subscribeToGame();
-      return;
     }
+
+    // Also when already connected: matchmaking may have opened the socket, and
+    // this game has to be the one that rejoins after a reconnect.
 
     _wsClient.connect(
       onConnect: () {

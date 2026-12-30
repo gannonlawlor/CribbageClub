@@ -16,6 +16,7 @@ enum ConnectionStatus {
 
 class WebSocketClient {
   final AuthService _authService;
+  final String _url;
   StompClient? _stompClient;
   final Map<String, StompUnsubscribe> _subscriptions = {};
 
@@ -23,6 +24,10 @@ class WebSocketClient {
   ConnectionStatus _status = ConnectionStatus.disconnected;
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
+
+  /// Bumped on every dial and disconnect, so callbacks from a connection that
+  /// has since been replaced or closed are ignored.
+  int _generation = 0;
   static const int _maxReconnectAttempts = 10;
   static const Duration _maxBackoff = Duration(seconds: 30);
 
@@ -34,8 +39,11 @@ class WebSocketClient {
   void Function(StompFrame)? _onErrorCallback;
   void Function(ConnectionStatus)? onStatusChange;
 
-  WebSocketClient({required AuthService authService})
-    : _authService = authService;
+  WebSocketClient({
+    required AuthService authService,
+    String url = AppConstants.wsUrl,
+  }) : _authService = authService,
+       _url = url;
 
   ConnectionStatus get status => _status;
   bool get isConnected => _stompClient?.connected ?? false;
@@ -47,50 +55,103 @@ class WebSocketClient {
     }
   }
 
+  /// Connects, or takes over the existing connection: [onConnect] runs now if
+  /// the socket is already up, and again after every reconnect.
   Future<void> connect({
     required void Function() onConnect,
     required void Function(StompFrame) onError,
-    void Function(dynamic)? onDisconnect,
   }) async {
-    if (isConnected) return;
-
     _onConnectCallback = onConnect;
     _onErrorCallback = onError;
+
+    if (isConnected) {
+      onConnect();
+      return;
+    }
+    // A dial already in flight picks up the new callbacks.
+    if (_status == ConnectionStatus.connecting) return;
+
+    _reconnectTimer?.cancel();
     _reconnectAttempts = 0;
     _setStatus(ConnectionStatus.connecting);
-
-    await _doConnect(onConnect: onConnect, onError: onError);
+    await _doConnect();
   }
 
-  Future<void> _doConnect({
-    required void Function() onConnect,
-    required void Function(StompFrame) onError,
-  }) async {
+  /// Brings the socket up for callers that only need subscriptions, without
+  /// displacing the callbacks of a game that already connected it.
+  Future<void> connectIfNeeded() async {
+    if (_onConnectCallback == null) {
+      await connect(onConnect: () {}, onError: (_) {});
+    } else {
+      reconnectIfNeeded();
+    }
+  }
+
+  /// Closes the socket on purpose, without scheduling a reconnect.
+  /// Subscriptions are remembered, so [reconnectIfNeeded] restores them.
+  void disconnect() {
+    _generation++;
+    _reconnectTimer?.cancel();
+    _setStatus(ConnectionStatus.disconnected);
+    _closeClient();
+  }
+
+  /// Disconnects and forgets every subscription, for when the signed-in user
+  /// changes: the socket is authenticated as whoever opened it.
+  void reset() {
+    disconnect();
+    _pendingSubscriptions.clear();
+    _onConnectCallback = null;
+    _onErrorCallback = null;
+  }
+
+  void _closeClient() {
+    _subscriptions.clear();
+    final client = _stompClient;
+    _stompClient = null;
+    try {
+      client?.deactivate();
+    } catch (e) {
+      debugPrint('[WebSocket] Error closing connection: $e');
+    }
+  }
+
+  Future<void> _doConnect() async {
+    final generation = ++_generation;
+    // The STOMP library retries by itself, so an abandoned client would come
+    // back as a second live connection.
+    _closeClient();
+
     final token = await _authService.getToken();
+    if (generation != _generation) return;
 
     _stompClient = StompClient(
       config: StompConfig.sockJS(
-        url: AppConstants.wsUrl,
+        url: _url,
         stompConnectHeaders: {
           if (token != null) 'Authorization': 'Bearer $token',
         },
         onConnect: (frame) {
+          if (generation != _generation) return;
           _reconnectAttempts = 0;
           _setStatus(ConnectionStatus.connected);
           // Re-subscribe to all tracked subscriptions
           _resubscribeAll();
-          onConnect();
+          _onConnectCallback?.call();
         },
         onStompError: (frame) {
           debugPrint('[WebSocket] STOMP error: ${frame.body}');
-          onError(frame);
+          if (generation != _generation) return;
+          _onErrorCallback?.call(frame);
         },
         onWebSocketError: (error) {
           debugPrint('[WebSocket] WebSocket error: $error');
+          if (generation != _generation) return;
           _handleDisconnect();
         },
         onDisconnect: (frame) {
           debugPrint('[WebSocket] Disconnected');
+          if (generation != _generation) return;
           _handleDisconnect();
         },
       ),
@@ -134,10 +195,7 @@ class WebSocketClient {
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(delay, () {
       if (_status == ConnectionStatus.reconnecting) {
-        _doConnect(
-          onConnect: _onConnectCallback ?? () {},
-          onError: _onErrorCallback ?? (_) {},
-        );
+        _doConnect();
       }
     });
   }
@@ -226,7 +284,34 @@ class WebSocketClient {
     }
   }
 
+  /// Everything the server sends this user outside a game, as raw JSON. The
+  /// queue is shared by several features, told apart by the `type` field, so
+  /// dispatching is left to the caller.
+  void subscribeToNotifications({
+    required void Function(Map<String, dynamic>) onNotification,
+  }) {
+    _subscriptions['user-notifications']?.call(unsubscribeHeaders: {});
+
+    void callback(StompFrame frame) {
+      if (frame.body == null) return;
+      onNotification(jsonDecode(frame.body!) as Map<String, dynamic>);
+    }
+
+    _pendingSubscriptions['user-notifications'] = _SubscriptionInfo(
+      '/user/queue/notifications',
+      callback,
+    );
+
+    if (isConnected) {
+      _subscriptions['user-notifications'] = _stompClient!.subscribe(
+        destination: '/user/queue/notifications',
+        callback: callback,
+      );
+    }
+  }
+
   void joinGame(String gameId) {
+    if (!isConnected) return;
     _stompClient?.send(
       destination: '/app/game/join',
       body: jsonEncode({'gameId': gameId}),
@@ -234,6 +319,7 @@ class WebSocketClient {
   }
 
   void leaveGame(String gameId) {
+    if (!isConnected) return;
     _stompClient?.send(
       destination: '/app/game/leave',
       body: jsonEncode({'gameId': gameId}),
@@ -258,7 +344,7 @@ class WebSocketClient {
     if (_onConnectCallback == null || _onErrorCallback == null) return;
     _reconnectAttempts = 0;
     _setStatus(ConnectionStatus.connecting);
-    _doConnect(onConnect: _onConnectCallback!, onError: _onErrorCallback!);
+    _doConnect();
   }
 }
 

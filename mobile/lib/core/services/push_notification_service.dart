@@ -9,13 +9,17 @@ import 'firebase_availability.dart';
 class PushNotificationService {
   final RestClient _restClient;
   final GoRouter Function() _routerGetter;
+  final void Function(Map<String, dynamic> data)? _onGameFound;
   String? _currentToken;
+  bool _listening = false;
 
   PushNotificationService({
     required RestClient restClient,
     required GoRouter Function() routerGetter,
+    void Function(Map<String, dynamic> data)? onGameFound,
   }) : _restClient = restClient,
-       _routerGetter = routerGetter;
+       _routerGetter = routerGetter,
+       _onGameFound = onGameFound;
 
   Future<void> initialize() async {
     // No Firebase config in this build — every call below would throw.
@@ -33,22 +37,42 @@ class PushNotificationService {
       return;
     }
 
-    // Get FCM token and register with backend
-    final token = await messaging.getToken();
-    if (token != null) {
-      await _registerToken(token);
+    // Listeners go first, and only once per run: this is called again on every
+    // sign-in, and getToken below can throw.
+    if (!_listening) {
+      _listening = true;
+
+      messaging.onTokenRefresh.listen(_registerToken);
+
+      // The system shows nothing for a push that arrives in the foreground.
+      FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+
+      // Handle notification taps when app is in background
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+
+      // Handle notification that launched the app from terminated state
+      final initialMessage = await messaging.getInitialMessage();
+      if (initialMessage != null) {
+        _handleNotificationTap(initialMessage);
+      }
     }
 
-    // Listen for token refresh
-    messaging.onTokenRefresh.listen(_registerToken);
+    // Get FCM token and register with backend
+    try {
+      final token = await messaging.getToken();
+      if (token != null) {
+        await _registerToken(token);
+      }
+    } catch (e) {
+      // On iOS this throws until APNs has issued a device token, which on a
+      // first launch is usually still pending. onTokenRefresh delivers it.
+      debugPrint('[Push] No token yet: $e');
+    }
+  }
 
-    // Handle notification taps when app is in background
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
-
-    // Handle notification that launched the app from terminated state
-    final initialMessage = await messaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleNotificationTap(initialMessage);
+  void _handleForegroundMessage(RemoteMessage message) {
+    if (message.data['type'] == 'GAME_FOUND') {
+      _onGameFound?.call(message.data);
     }
   }
 

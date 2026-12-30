@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository
 @Repository
 interface DeviceTokenRepository : JpaRepository<DeviceTokenEntity, String> {
     fun findByUserId(userId: String): List<DeviceTokenEntity>
+    fun existsByUserId(userId: String): Boolean
     fun findByToken(token: String): DeviceTokenEntity?
     fun deleteByUserIdAndToken(userId: String, token: String)
     fun deleteByToken(token: String)

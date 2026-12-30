@@ -344,4 +344,43 @@ class LobbyControllerTest {
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.lobby.players.length()").value(2))
     }
+
+    @Test
+    fun `quick-match mine returns 404 without a search and the lobby with one`() {
+        val token = registerAndGetToken("quickmine1")
+
+        mockMvc.perform(
+            get("/api/lobbies/quick-match/mine").header("Authorization", "Bearer $token")
+        ).andExpect(status().isNotFound)
+
+        // CASUAL keeps this search away from lobbies other tests leave waiting.
+        val result = mockMvc.perform(
+            post("/api/lobbies/quick-match")
+                .header("Authorization", "Bearer $token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(mapOf("timeControl" to "CASUAL")))
+        ).andExpect(status().isOk).andReturn()
+        val lobbyId = objectMapper.readTree(result.response.contentAsString).get("lobby").get("id").asText()
+
+        mockMvc.perform(
+            get("/api/lobbies/quick-match/mine").header("Authorization", "Bearer $token")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(lobbyId))
+            .andExpect(jsonPath("$.status").value("WAITING"))
+
+        // An opponent joins: the same lobby now carries the game to resume.
+        val opponent = registerAndGetToken("quickmine2")
+        mockMvc.perform(
+            post("/api/lobbies/$lobbyId/join").header("Authorization", "Bearer $opponent")
+        ).andExpect(status().isOk)
+
+        mockMvc.perform(
+            get("/api/lobbies/quick-match/mine").header("Authorization", "Bearer $token")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.id").value(lobbyId))
+            .andExpect(jsonPath("$.status").value("IN_GAME"))
+            .andExpect(jsonPath("$.gameId").isNotEmpty)
+    }
 }

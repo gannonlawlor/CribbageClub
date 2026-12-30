@@ -54,6 +54,17 @@ class LobbyController(
         return lobbyService.quickMatch(userId, username, parseTimeControl(request?.timeControl))
     }
 
+    @Operation(summary = "Get the caller's current quick-match lobby, if any")
+    @GetMapping("/quick-match/mine")
+    fun getMyQuickMatch(@RequestAttribute("userId") userId: String): ResponseEntity<Lobby> {
+        val lobby = lobbyService.findQuickMatchLobbyForUser(userId)
+        return if (lobby != null) {
+            ResponseEntity.ok(lobby)
+        } else {
+            ResponseEntity.notFound().build()
+        }
+    }
+
     @Operation(summary = "List the available time control presets")
     @GetMapping("/time-controls")
     fun getTimeControls(): List<TimeControlOption> {
