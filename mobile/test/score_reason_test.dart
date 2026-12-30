@@ -48,4 +48,17 @@ void main() {
     );
     expect(go.reason, 'Go');
   });
+
+  test('a cut jack is His Heels, for the dealer', () {
+    final heels = _scoreFor(
+      const GameHistoryEvent.deckCut(
+        cutCard: PlayingCard(rank: Rank.jack, suit: Suit.clubs),
+        cuttingPlayerId: 'p2',
+        dealerScoredNobs: true,
+      ),
+      2,
+    );
+    expect(heels.playerId, 'p1');
+    expect(heels.reason, 'His Heels');
+  });
 }

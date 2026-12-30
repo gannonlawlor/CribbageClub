@@ -59,7 +59,7 @@ function formatEvent(event: GameHistoryEvent, playerNames: Record<string, string
     case 'CardsDealt':
       return 'Cards dealt.'
     case 'DeckCut':
-      return `${name(event.cuttingPlayerId, playerNames)} cut ${cardStr(event.cutCard)}${event.dealerScoredNobs ? ' (His Nobs! +2)' : ''}`
+      return `${name(event.cuttingPlayerId, playerNames)} cut ${cardStr(event.cutCard)}${event.dealerScoredNobs ? ' (His Heels! +2)' : ''}`
     case 'CardPlayed':
       return `${name(event.playerId, playerNames)} played ${cardStr(event.card)} (count: ${event.newCount})${event.pointsScored > 0 ? ` +${event.pointsScored}${event.scoringReason ? ` ${event.scoringReason}` : ''}` : ''}`
     case 'GoAnnounced':

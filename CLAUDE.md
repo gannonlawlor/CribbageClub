@@ -99,7 +99,7 @@ Run only the checks for the directories that changed. They can run in parallel.
 
 1. **DEALING** — 6 cards dealt to each player
 2. **DISCARDING_TO_CRIB** — Each player discards 2 cards to the crib
-3. **CUTTING** — Non-dealer cuts deck; Jack ("His Nobs") scores 2 for dealer
+3. **CUTTING** — Non-dealer cuts deck; Jack ("His Heels") scores 2 for dealer
 4. **PEGGING** — Alternating card play to 31; scoring for 15s, 31s, pairs, runs, and 1 for a Go or the last card
 5. **COUNTING** — Non-dealer counts first, then dealer, then crib scored
 6. **GAME_OVER** — First player to 121 wins

@@ -56,7 +56,9 @@ export function ScorePopupOverlay({ history, playerId }: ScorePopupOverlayProps)
           break
         case 'DeckCut':
           if (event.dealerScoredNobs) {
-            addPopup(2, event.cuttingPlayerId, 'His Nobs', 'nobs')
+            // Goes to the dealer, who is whichever player didn't cut.
+            const me = playerIdRef.current
+            addPopup(2, event.cuttingPlayerId === me ? 'opponent' : me, 'His Heels', 'heels')
           }
           break
         case 'HandCounted':

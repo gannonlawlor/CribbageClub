@@ -60,13 +60,13 @@ class GameAnimationController extends ChangeNotifier {
             }
           case DeckCut(:final cuttingPlayerId, :final dealerScoredNobs):
             if (dealerScoredNobs) {
-              // Nobs are scored by the dealer, not the cutter
+              // His Heels is scored by the dealer, not the cutter
               // Find the dealer: they're the player who is NOT the cutter
               for (final p in newState.players) {
                 if (p.id != cuttingPlayerId) {
                   scoringContext[p.id] = _ScoringContext(
                     source: ScoreSource.nobs,
-                    reason: 'His Nobs',
+                    reason: 'His Heels',
                   );
                 }
               }

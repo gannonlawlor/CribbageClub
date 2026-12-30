@@ -118,7 +118,7 @@ export function buildSnapshots(
         description = `${playerName(event.cuttingPlayerId, player1, player2)} cut ${cardStr(event.cutCard)}`
         if (event.dealerScoredNobs) {
           const dealerPlayer = dealerIndex === 0 ? player1 : player2
-          scoring = `His Nobs! ${dealerPlayer.name} +2`
+          scoring = `His Heels! ${dealerPlayer.name} +2`
           if (dealerIndex === 0) {
             player1 = { ...player1, score: player1.score + 2 }
           } else {

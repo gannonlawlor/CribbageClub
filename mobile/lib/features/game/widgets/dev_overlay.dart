@@ -252,7 +252,7 @@ class _DevOverlayState extends ConsumerState<DevOverlay>
         :final dealerScoredNobs,
       ) =>
         '${_playerLabel(cuttingPlayerId)} cut ${cutCard.rank.display}${cutCard.suit.symbol}'
-            '${dealerScoredNobs ? " - Nobs! +2" : ""}',
+            '${dealerScoredNobs ? " - His Heels! +2" : ""}',
       CardPlayed(
         :final playerId,
         :final card,

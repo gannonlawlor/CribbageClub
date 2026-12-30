@@ -143,9 +143,9 @@ class ReplaySnapshotBuilder {
           scores[dealerPlayerId] = (scores[dealerPlayerId] ?? 0) + 2;
           actingPlayerId = dealerPlayerId;
           scoreDelta = 2;
-          scoreReason = 'his nobs';
+          scoreReason = 'his heels';
           eventDescription =
-              '${getName(event.cuttingPlayerId)} cut $cutName — his nobs, 2 to the dealer';
+              '${getName(event.cuttingPlayerId)} cut $cutName — his heels, 2 to the dealer';
         } else {
           eventDescription = '${getName(event.cuttingPlayerId)} cut $cutName';
         }
