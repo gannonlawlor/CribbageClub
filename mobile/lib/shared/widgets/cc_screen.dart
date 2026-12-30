@@ -209,11 +209,21 @@ class CcPanel extends StatelessWidget {
   }
 }
 
-/// Round avatar-ish initial mark used in player rows across friends, lobbies
-/// and the leaderboard.
+/// Round avatar-ish mark used in player rows across friends, lobbies and the
+/// leaderboard. Renders the bundled avatar artwork when [avatarIndex] is in
+/// range and present, falling back to an initial-letter tile otherwise.
 class CcAvatar extends StatelessWidget {
+  static const int avatarCount = 16;
+
+  static String? assetPathForIndex(int? index) {
+    if (index == null || index < 0 || index >= avatarCount) return null;
+    final padded = index.toString().padLeft(2, '0');
+    return 'assets/avatars/avatar_$padded.png';
+  }
+
   final String name;
   final double size;
+  final int? avatarIndex;
 
   /// Draws the online dot at the bottom-right when non-null.
   final bool? isOnline;
@@ -222,35 +232,52 @@ class CcAvatar extends StatelessWidget {
     super.key,
     required this.name,
     this.size = 34,
+    this.avatarIndex,
     this.isOnline,
   });
+
+  Widget _initialFallback(AppColors colors, BorderRadius radius) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: colors.surfaceDim, borderRadius: radius),
+      alignment: Alignment.center,
+      child: Text(
+        name.isNotEmpty ? name[0].toUpperCase() : '?',
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontSize: size * 0.42,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final radius = BorderRadius.circular(size * 0.24);
+    final assetPath = assetPathForIndex(avatarIndex);
+
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: colors.surfaceDim,
-              borderRadius: BorderRadius.circular(size * 0.24),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: colors.textPrimary,
-                fontSize: size * 0.42,
-                fontWeight: FontWeight.w700,
+          if (assetPath != null)
+            ClipRRect(
+              borderRadius: radius,
+              child: Image.asset(
+                assetPath,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _initialFallback(colors, radius),
               ),
-            ),
-          ),
+            )
+          else
+            _initialFallback(colors, radius),
           if (isOnline == true)
             Positioned(
               right: -1,
