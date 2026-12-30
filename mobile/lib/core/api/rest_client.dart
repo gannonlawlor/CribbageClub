@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../config/constants.dart';
 import '../auth/auth_service.dart';
+import '../models/account_info.dart';
 import '../models/auth.dart';
 import '../models/friend.dart';
 import '../models/game_action.dart';
@@ -26,7 +27,7 @@ class RestClient {
     _onAuthExpired = callback;
   }
 
-  RestClient({required AuthService authService})
+  RestClient({required AuthService authService, HttpClientAdapter? adapter})
     : _authService = authService,
       _dio = Dio(
         BaseOptions(
@@ -36,6 +37,7 @@ class RestClient {
           headers: {'Content-Type': 'application/json'},
         ),
       ) {
+    if (adapter != null) _dio.httpClientAdapter = adapter;
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
@@ -63,7 +65,7 @@ class RestClient {
           }
           handler.next(response);
         },
-        onError: (error, handler) {
+        onError: (error, handler) async {
           if (kDebugMode) {
             debugPrint(
               '[REST] ✗ ${error.requestOptions.method} ${error.requestOptions.path} '
@@ -85,7 +87,12 @@ class RestClient {
           }
           if (error.response?.statusCode == 401) {
             final path = error.requestOptions.path;
-            if (!path.startsWith('/api/auth/')) {
+            // A late reply to an old token must not end a newer session.
+            final sent = error.requestOptions.headers['Authorization'];
+            final current = 'Bearer ${await _authService.getToken()}';
+            final isAuthForm =
+                path.startsWith('/api/auth/') && path != '/api/auth/me';
+            if (!isAuthForm && sent == current) {
               _onAuthExpired?.call();
             }
           }
@@ -105,6 +112,7 @@ class RestClient {
   Future<AuthResponse> upgradeGuest(
     String username,
     String password, {
+    required String email,
     String? displayName,
   }) async {
     final response = await _dio.post(
@@ -112,6 +120,7 @@ class RestClient {
       data: {
         'username': username,
         'password': password,
+        'email': email,
         'displayName': ?displayName,
       },
     );
@@ -129,6 +138,7 @@ class RestClient {
   Future<AuthResponse> register(
     String username,
     String password, {
+    required String email,
     String? displayName,
   }) async {
     final response = await _dio.post(
@@ -136,10 +146,63 @@ class RestClient {
       data: {
         'username': username,
         'password': password,
+        'email': email,
         'displayName': ?displayName,
       },
     );
     return AuthResponse.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<AccountInfo> getAccountInfo() async {
+    final response = await _dio.get('/api/auth/me');
+    return AccountInfo.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  // Account recovery
+
+  /// Returns the server's confirmation, the same whether or not [email] is
+  /// on an account.
+  Future<String> forgotPassword(String email) =>
+      _postForMessage('/api/auth/forgot-password', {'email': email});
+
+  Future<String> forgotUsername(String email) =>
+      _postForMessage('/api/auth/forgot-username', {'email': email});
+
+  Future<String> _postForMessage(String path, Map<String, String> data) async {
+    final response = await _dio.post(path, data: data);
+    return (response.data as Map<String, dynamic>)['message'] as String;
+  }
+
+  Future<AuthResponse> resetPassword(
+    String email,
+    String code,
+    String newPassword,
+  ) async {
+    final response = await _dio.post(
+      '/api/auth/reset-password',
+      data: {'email': email, 'code': code, 'newPassword': newPassword},
+    );
+    return AuthResponse.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> verifyEmail(String code) async {
+    await _dio.post('/api/auth/verify-email', data: {'code': code});
+  }
+
+  Future<void> resendVerification() async {
+    await _dio.post('/api/auth/resend-verification');
+  }
+
+  /// Sends a code to [newEmail]; [confirmEmailChange] makes it active.
+  Future<void> changeEmail(String password, String newEmail) async {
+    await _dio.put(
+      '/api/auth/email',
+      data: {'password': password, 'newEmail': newEmail},
+    );
+  }
+
+  Future<void> confirmEmailChange(String code) async {
+    await _dio.post('/api/auth/email/confirm', data: {'code': code});
   }
 
   // Games

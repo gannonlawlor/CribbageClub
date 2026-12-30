@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../config/theme/theme_provider.dart';
+import '../../../core/auth/account_info_provider.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../shared/widgets/cc_bottom_nav.dart';
@@ -53,7 +54,9 @@ class SettingsScreen extends ConsumerWidget {
                           value: 'Guest — upgrade',
                           valueColor: colors.accent,
                           onTap: () => context.push('/upgrade'),
-                        ),
+                        )
+                      else
+                        const _EmailRow(),
                     ] else
                       _ValueRow(
                         label: 'Account',
@@ -165,6 +168,27 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       bottomNavigationBar: const CcBottomNav(active: CcTab.settings),
+    );
+  }
+}
+
+class _EmailRow extends ConsumerWidget {
+  const _EmailRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(accountInfoProvider).valueOrNull;
+    final email = info?.email;
+    return _ValueRow(
+      label: 'Email',
+      value: info == null
+          ? '—'
+          : email == null
+          ? 'Not set'
+          : info.emailVerified
+          ? email
+          : '$email — unverified',
+      onTap: () => context.push('/email-settings'),
     );
   }
 }

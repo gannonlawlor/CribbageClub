@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/auth/auth_provider.dart';
 import '../features/analysis/screens/analysis_screen.dart';
+import '../features/auth/screens/forgot_password_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/upgrade_screen.dart';
 import '../features/game/screens/game_screen.dart';
@@ -17,10 +18,15 @@ import '../features/lobby/screens/lobby_waiting_screen.dart';
 import '../features/profile/screens/my_profile_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
 import '../features/replay/screens/replay_screen.dart';
+import '../features/settings/screens/email_settings_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authProvider);
+  // Only what redirects need: a new router resets navigation, so rebuilding on
+  // loading or error changes would throw people off the form they're filling in.
+  final auth = ref.watch(
+    authProvider.select((a) => (isLoggedIn: a.isLoggedIn, isGuest: a.isGuest)),
+  );
 
   return GoRouter(
     initialLocation: '/',
@@ -63,6 +69,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/upgrade',
         pageBuilder: (context, state) =>
             const MaterialPage(child: UpgradeScreen()),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (context, state) =>
+            const MaterialPage(child: ForgotPasswordScreen()),
+      ),
+      GoRoute(
+        path: '/email-settings',
+        pageBuilder: (context, state) =>
+            const MaterialPage(child: EmailSettingsScreen()),
       ),
       GoRoute(
         path: '/history',

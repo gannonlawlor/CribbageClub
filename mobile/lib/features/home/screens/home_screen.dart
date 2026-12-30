@@ -20,6 +20,7 @@ import '../../../core/services/local_game_history_provider.dart';
 import '../../../core/services/local_game_history_service.dart';
 import '../../game/state/game_providers.dart';
 import '../../game/widgets/card_widget.dart';
+import '../widgets/email_prompt_banner.dart';
 
 final _isCreatingGameProvider = StateProvider<bool>((ref) => false);
 
@@ -96,6 +97,11 @@ class HomeScreen extends ConsumerWidget {
                           spacing: 12,
                           children: [
                             if (auth.isLoggedIn && auth.isGuest) _GuestBanner(),
+                            if (ref
+                                    .watch(showEmailPromptProvider)
+                                    .valueOrNull ??
+                                false)
+                              const EmailPromptBanner(),
 
                             // In-progress games resume straight from the top.
                             AnimatedSize(
