@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../config/theme/app_colors.dart';
 import '../../../core/models/achievement.dart';
+import '../../../shared/widgets/achievement_glyph.dart';
 import '../../../shared/widgets/cc_dialog.dart';
 
 Color tierColor(AchievementTier tier, AppColors colors) => switch (tier) {
@@ -82,6 +83,18 @@ class _AchievementTile extends StatelessWidget {
     final target = achievement.target;
     final showProgress = !unlocked && target != null;
 
+    final borderWidth = switch ((unlocked, achievement.tier)) {
+      (true, AchievementTier.gold) => 2.0,
+      (true, AchievementTier.silver) => 1.5,
+      _ => 1.0,
+    };
+    final borderColor = switch ((unlocked, achievement.tier)) {
+      (true, AchievementTier.gold) => tint.withValues(alpha: 0.85),
+      (true, AchievementTier.silver) => tint.withValues(alpha: 0.65),
+      (true, AchievementTier.bronze) => tint.withValues(alpha: 0.45),
+      _ => colors.border,
+    };
+
     return InkWell(
       onTap: () => _showDetails(context),
       borderRadius: BorderRadius.circular(10),
@@ -89,37 +102,52 @@ class _AchievementTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: unlocked ? tint.withValues(alpha: 0.12) : colors.surfaceDim,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: unlocked ? tint.withValues(alpha: 0.45) : colors.border,
-          ),
+          border: Border.all(color: borderColor, width: borderWidth),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              unlocked ? Icons.emoji_events : Icons.lock_outline,
-              size: 20,
-              color: tint,
-            ),
-            if (showProgress) ...[
-              const SizedBox(height: 5),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 9),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: ((achievement.progress ?? 0) / target).clamp(
-                      0.0,
-                      1.0,
+        padding: unlocked && achievement.tier == AchievementTier.gold
+            ? const EdgeInsets.all(2)
+            : EdgeInsets.zero,
+        child: Container(
+          decoration: unlocked && achievement.tier == AchievementTier.gold
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(
+                    color: tint.withValues(alpha: 0.35),
+                    width: 1,
+                  ),
+                )
+              : null,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AchievementGlyph(
+                achievementKey: achievement.key,
+                size: 22,
+                color: tint,
+                fallbackIcon: unlocked
+                    ? Icons.emoji_events
+                    : Icons.lock_outline,
+              ),
+              if (showProgress) ...[
+                const SizedBox(height: 5),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: ((achievement.progress ?? 0) / target).clamp(
+                        0.0,
+                        1.0,
+                      ),
+                      minHeight: 3,
+                      backgroundColor: colors.border,
+                      valueColor: AlwaysStoppedAnimation(colors.accent),
                     ),
-                    minHeight: 3,
-                    backgroundColor: colors.border,
-                    valueColor: AlwaysStoppedAnimation(colors.accent),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -136,10 +164,13 @@ class _AchievementTile extends StatelessWidget {
       builder: (_) => CcDialog(
         titleWidget: Row(
           children: [
-            Icon(
-              achievement.unlocked ? Icons.emoji_events : Icons.lock_outline,
-              size: 20,
+            AchievementGlyph(
+              achievementKey: achievement.key,
+              size: 22,
               color: tint,
+              fallbackIcon: achievement.unlocked
+                  ? Icons.emoji_events
+                  : Icons.lock_outline,
             ),
             const SizedBox(width: 8),
             Expanded(

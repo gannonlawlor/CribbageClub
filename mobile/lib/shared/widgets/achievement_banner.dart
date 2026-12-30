@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../config/theme/app_colors.dart';
 import '../../core/models/achievement.dart';
+import 'achievement_glyph.dart';
 
 /// FIFO of achievements waiting to be celebrated. The host shows the head of
 /// the queue and pops it when its banner dismisses, so simultaneous unlocks
@@ -143,7 +144,13 @@ class _AchievementBannerState extends State<_AchievementBanner>
                       color: tierColor.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: Icon(Icons.emoji_events, color: tierColor, size: 22),
+                    child: Center(
+                      child: AchievementGlyph(
+                        achievementKey: widget.achievement.key,
+                        size: 22,
+                        color: tierColor,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 11),
                   Expanded(
