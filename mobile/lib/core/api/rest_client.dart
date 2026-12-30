@@ -13,6 +13,7 @@ import '../models/game_state.dart';
 import '../models/import_games.dart';
 import '../models/join_by_code_result.dart';
 import '../models/leaderboard_entry.dart';
+import '../models/notification.dart';
 import '../models/lobby.dart';
 import '../models/head_to_head_response.dart';
 import '../models/achievement.dart';
@@ -429,6 +430,39 @@ class RestClient {
 
   Future<void> declineChallenge(String lobbyId) async {
     await _dio.post('/api/challenges/$lobbyId/decline');
+  }
+
+  // Notifications
+
+  /// The feed, newest first. For the next page, pass the last item's
+  /// `createdAt` and `id`.
+  Future<NotificationPage> getNotifications({
+    DateTime? before,
+    String? beforeId,
+    int limit = 30,
+  }) async {
+    final response = await _dio.get(
+      '/api/notifications',
+      queryParameters: {
+        'limit': limit,
+        'before': ?before?.toUtc().toIso8601String(),
+        'beforeId': ?beforeId,
+      },
+    );
+    return NotificationPage.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<int> getUnreadNotificationCount() async {
+    final response = await _dio.get('/api/notifications/unread-count');
+    return (response.data as Map<String, dynamic>)['count'] as int;
+  }
+
+  Future<void> markNotificationRead(String id) async {
+    await _dio.post('/api/notifications/$id/read');
+  }
+
+  Future<void> markAllNotificationsRead() async {
+    await _dio.post('/api/notifications/read-all');
   }
 
   // Analysis

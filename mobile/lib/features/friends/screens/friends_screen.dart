@@ -7,6 +7,7 @@ import '../../../core/auth/auth_provider.dart';
 import '../../../core/models/friend.dart';
 import '../../../core/models/lobby.dart';
 import '../../../core/providers/notification_provider.dart';
+import '../../../core/providers/notifications_provider.dart';
 import '../../../core/services/achievement_service.dart';
 import '../../../shared/widgets/cc_buttons.dart';
 import '../../../shared/widgets/cc_dialog.dart';
@@ -67,6 +68,14 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     final colors = context.appColors;
     final notifCount = ref.watch(notificationCountProvider);
     final total = notifCount.whenOrNull(data: (n) => n.total) ?? 0;
+
+    // The count updates live, so keep the lists behind it in step.
+    ref.listen(notificationCountProvider, (previous, next) {
+      final before = previous?.valueOrNull?.total;
+      if (before == null || before == next.valueOrNull?.total) return;
+      ref.invalidate(_incomingRequestsProvider);
+      ref.invalidate(_incomingChallengesProvider);
+    });
 
     return CcSwipeBack(
       onBack: () => context.backOrHome(),
@@ -425,6 +434,7 @@ class _ChallengeRow extends ConsumerWidget {
     try {
       final restClient = ref.read(restClientProvider);
       final result = await restClient.acceptChallenge(challenge.id);
+      ref.read(notificationsProvider.notifier).refresh();
       if (context.mounted) {
         if (result.gameState != null) {
           context.push('/game/${result.gameState!.gameId}');
@@ -448,6 +458,7 @@ class _ChallengeRow extends ConsumerWidget {
       await restClient.declineChallenge(challenge.id);
       ref.invalidate(_incomingChallengesProvider);
       ref.invalidate(notificationCountProvider);
+      ref.read(notificationsProvider.notifier).refresh();
     } catch (e) {
       debugPrint('[Friends] Failed to decline challenge ${challenge.id}: $e');
       if (context.mounted) {
@@ -523,6 +534,7 @@ class _RequestRow extends ConsumerWidget {
       ref.invalidate(_incomingRequestsProvider);
       ref.invalidate(_friendsProvider);
       ref.invalidate(notificationCountProvider);
+      ref.read(notificationsProvider.notifier).refresh();
       // Accepting can unlock Making Friends for both parties.
       ref.read(achievementSyncServiceProvider).sync();
     } catch (e) {
@@ -541,6 +553,7 @@ class _RequestRow extends ConsumerWidget {
       await restClient.declineFriendRequest(request.friendshipId);
       ref.invalidate(_incomingRequestsProvider);
       ref.invalidate(notificationCountProvider);
+      ref.read(notificationsProvider.notifier).refresh();
     } catch (e) {
       debugPrint('[Friends] Failed to decline friend request: $e');
       if (context.mounted) {

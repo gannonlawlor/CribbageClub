@@ -3,66 +3,112 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config/routes.dart';
 import '../../config/theme/app_colors.dart';
-import '../../core/models/achievement.dart';
-import 'achievement_glyph.dart';
 
-/// FIFO of achievements waiting to be celebrated. The host shows the head of
-/// the queue and pops it when its banner dismisses, so simultaneous unlocks
-/// play one after another instead of stacking.
-class AchievementBannerQueue extends StateNotifier<List<AchievementStatus>> {
-  AchievementBannerQueue() : super(const []);
+/// What one banner says and where tapping it goes.
+class BannerItem {
+  /// Identifies the event, so it can't be queued twice.
+  final String key;
 
-  void enqueue(List<AchievementStatus> achievements) {
-    final pending = state.map((a) => a.key).toSet();
-    state = [...state, ...achievements.where((a) => !pending.contains(a.key))];
+  /// Small label above the title, in capitals.
+  final String kicker;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  /// Icon tint. Given the palette because items are created outside the tree.
+  final Color Function(AppColors colors) color;
+
+  /// Draws a custom leading icon with the resolved [color] in place of [icon].
+  /// It is centred in a 38px tile; 22px suits it.
+  final Widget Function(Color color)? leading;
+
+  /// Where a tap goes. Without one it only dismisses.
+  final String? route;
+
+  /// Extra work for a tap, done before going to [route].
+  final VoidCallback? onTap;
+
+  const BannerItem({
+    required this.key,
+    required this.kicker,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    this.leading,
+    this.route,
+    this.onTap,
+  });
+}
+
+/// FIFO of banners waiting to be shown. The host shows the head of the queue
+/// and pops it when its banner dismisses, so simultaneous events play one
+/// after another instead of stacking.
+class NotificationBannerQueue extends StateNotifier<List<BannerItem>> {
+  NotificationBannerQueue() : super(const []);
+
+  void enqueue(Iterable<BannerItem> items) {
+    final pending = state.map((item) => item.key).toSet();
+    state = [...state, ...items.where((item) => pending.add(item.key))];
   }
 
   void popCurrent() {
     if (state.isNotEmpty) state = state.sublist(1);
   }
+
+  void clear() => state = const [];
 }
 
-final achievementBannerQueueProvider =
-    StateNotifierProvider<AchievementBannerQueue, List<AchievementStatus>>(
-      (ref) => AchievementBannerQueue(),
+final notificationBannerQueueProvider =
+    StateNotifierProvider<NotificationBannerQueue, List<BannerItem>>(
+      (ref) => NotificationBannerQueue(),
     );
 
 /// App-wide overlay host: slides the current banner down from the top edge,
 /// holds it, and slides it away. Sits above the router in [MaterialApp]'s
 /// builder Stack so it survives navigation.
-class AchievementBannerHost extends ConsumerWidget {
-  const AchievementBannerHost({super.key});
+class NotificationBannerHost extends ConsumerWidget {
+  const NotificationBannerHost({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final queue = ref.watch(achievementBannerQueueProvider);
+    final queue = ref.watch(notificationBannerQueueProvider);
     if (queue.isEmpty) return const SizedBox.shrink();
-    return _AchievementBanner(
+    final item = queue.first;
+    return _NotificationBanner(
       // Keyed so a new head restarts the entrance animation.
-      key: ValueKey(queue.first.key),
-      achievement: queue.first,
+      key: ValueKey(item.key),
+      item: item,
+      onTap: () {
+        item.onTap?.call();
+        final route = item.route;
+        if (route != null) ref.read(routerProvider).go(route);
+      },
       onDismissed: () =>
-          ref.read(achievementBannerQueueProvider.notifier).popCurrent(),
+          ref.read(notificationBannerQueueProvider.notifier).popCurrent(),
     );
   }
 }
 
-class _AchievementBanner extends StatefulWidget {
-  final AchievementStatus achievement;
+class _NotificationBanner extends StatefulWidget {
+  final BannerItem item;
+  final VoidCallback onTap;
   final VoidCallback onDismissed;
 
-  const _AchievementBanner({
+  const _NotificationBanner({
     super.key,
-    required this.achievement,
+    required this.item,
+    required this.onTap,
     required this.onDismissed,
   });
 
   @override
-  State<_AchievementBanner> createState() => _AchievementBannerState();
+  State<_NotificationBanner> createState() => _NotificationBannerState();
 }
 
-class _AchievementBannerState extends State<_AchievementBanner>
+class _NotificationBannerState extends State<_NotificationBanner>
     with SingleTickerProviderStateMixin {
   static const _holdFor = Duration(milliseconds: 3500);
 
@@ -80,6 +126,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
         ),
       );
   Timer? _holdTimer;
+  bool _dismissing = false;
 
   @override
   void initState() {
@@ -89,6 +136,9 @@ class _AchievementBannerState extends State<_AchievementBanner>
   }
 
   Future<void> _dismiss() async {
+    // Dismissing twice would take the next banner down as well.
+    if (_dismissing) return;
+    _dismissing = true;
     _holdTimer?.cancel();
     await _controller.reverse();
     if (mounted) widget.onDismissed();
@@ -101,16 +151,11 @@ class _AchievementBannerState extends State<_AchievementBanner>
     super.dispose();
   }
 
-  Color _tierColor(AppColors colors) => switch (widget.achievement.tier) {
-    AchievementTier.bronze => const Color(0xFFB0793A),
-    AchievementTier.silver => const Color(0xFF9EA7B3),
-    AchievementTier.gold => colors.ratingGold,
-  };
-
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final tierColor = _tierColor(colors);
+    final item = widget.item;
+    final color = item.color(colors);
     return Positioned(
       top: MediaQuery.of(context).padding.top + 8,
       left: 16,
@@ -118,7 +163,11 @@ class _AchievementBannerState extends State<_AchievementBanner>
       child: SlideTransition(
         position: _slide,
         child: GestureDetector(
-          onTap: _dismiss,
+          onTap: () {
+            if (_dismissing) return;
+            _dismiss();
+            widget.onTap();
+          },
           child: Material(
             color: Colors.transparent,
             child: Container(
@@ -141,15 +190,13 @@ class _AchievementBannerState extends State<_AchievementBanner>
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: tierColor.withValues(alpha: 0.16),
+                      color: color.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Center(
-                      child: AchievementGlyph(
-                        achievementKey: widget.achievement.key,
-                        size: 22,
-                        color: tierColor,
-                      ),
+                      child:
+                          item.leading?.call(color) ??
+                          Icon(item.icon, color: color, size: 22),
                     ),
                   ),
                   const SizedBox(width: 11),
@@ -158,7 +205,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'ACHIEVEMENT UNLOCKED',
+                          item.kicker,
                           style: TextStyle(
                             color: colors.textTertiary,
                             fontSize: 9.5,
@@ -168,7 +215,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          widget.achievement.name,
+                          item.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -178,7 +225,7 @@ class _AchievementBannerState extends State<_AchievementBanner>
                           ),
                         ),
                         Text(
-                          widget.achievement.description,
+                          item.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

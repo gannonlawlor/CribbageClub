@@ -10,7 +10,6 @@ import com.jackabee.cribbageclubserver.repository.LobbyRepository
 import com.jackabee.cribbageclubserver.websocket.ChallengeCancelledNotification
 import com.jackabee.cribbageclubserver.websocket.ChallengeDeclinedNotification
 import com.jackabee.cribbageclubserver.websocket.GameFoundNotification
-import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
 import com.jackabee.cribbageclubserver.websocket.WebSocketSessionRegistry
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -22,13 +21,12 @@ import java.time.Instant
 import kotlin.random.Random
 
 @Service
-@Suppress("LongParameterList") // Persistence, game start, and both notification channels.
+@Suppress("LongParameterList") // Persistence, game start, and notifications.
 class LobbyService(
     private val gameService: GameService,
     private val lobbyRepository: LobbyRepository,
     private val objectMapper: ObjectMapper,
-    private val notificationService: NotificationWebSocketService,
-    private val pushNotificationService: PushNotificationService,
+    private val userNotificationService: UserNotificationService,
     private val turnTimerService: TurnTimerService,
     private val accountGuard: ActiveAccountGuard,
     private val sessionRegistry: WebSocketSessionRegistry
@@ -400,19 +398,18 @@ class LobbyService(
     private fun notifyGameFound(lobby: Lobby, joinerId: String, joinerName: String, gameId: String) {
         for (player in lobby.players) {
             if (player.id != joinerId) {
-                notificationService.sendGameFoundNotification(
+                userNotificationService.notify(
                     player.id,
-                    GameFoundNotification(gameId = gameId, opponentName = joinerName, lobbyId = lobby.id)
-                )
-                pushNotificationService.sendIfOffline(
-                    player.id,
-                    "Game Found!",
-                    "Your match against $joinerName is ready",
-                    mapOf(
-                        "type" to "GAME_FOUND",
-                        "gameId" to gameId,
-                        "lobbyId" to lobby.id,
-                        "opponentName" to joinerName
+                    GameFoundNotification(gameId = gameId, opponentName = joinerName, lobbyId = lobby.id),
+                    PushSpec(
+                        "Game Found!",
+                        "Your match against $joinerName is ready",
+                        mapOf(
+                            "type" to "GAME_FOUND",
+                            "gameId" to gameId,
+                            "lobbyId" to lobby.id,
+                            "opponentName" to joinerName
+                        )
                     )
                 )
             }
@@ -430,13 +427,12 @@ class LobbyService(
         for (entity in incoming) {
             lobbyRepository.delete(entity)
             val challengerId = toLobby(entity).players.firstOrNull()?.id ?: continue
-            runAfterCommit {
-                notificationService.sendChallengeDeclinedNotification(
-                    challengerId, ChallengeDeclinedNotification(
-                        lobbyId = entity.id, byUserId = userId, byUsername = DELETED_PLAYER_NAME
-                    )
+            userNotificationService.notify(
+                challengerId,
+                ChallengeDeclinedNotification(
+                    lobbyId = entity.id, byUserId = userId, byUsername = DELETED_PLAYER_NAME
                 )
-            }
+            )
         }
 
         val joined = lobbyRepository.findByPlayersJsonContaining(userId)
@@ -446,11 +442,7 @@ class LobbyService(
             if (lobby.status == LobbyStatus.WAITING) {
                 lobbyRepository.delete(entity)
                 val challengedId = lobby.challengedUserId ?: continue
-                runAfterCommit {
-                    notificationService.sendChallengeCancelledNotification(
-                        challengedId, ChallengeCancelledNotification(lobbyId = entity.id)
-                    )
-                }
+                userNotificationService.notify(challengedId, ChallengeCancelledNotification(lobbyId = entity.id))
             } else {
                 entity.name = "Game" // Often "<username>'s Challenge".
                 entity.playersJson = objectMapper.writeValueAsString(

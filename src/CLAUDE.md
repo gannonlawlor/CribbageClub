@@ -72,9 +72,10 @@ src/main/kotlin/com/jackabee/cribbageclubserver/
 - **Rate limiting**: Sliding-window `RateLimitFilter` (10 req/60s per IP) on the `/api/auth/*` paths in its `LIMITED_PATHS` set, plus `DELETE /api/auth/me`. Add any new endpoint that checks a secret or sends email.
 - **GameStateFilter**: Hides opponent hands, deck, and crib per player. Applied in all controllers before returning state.
 - **Optimistic locking**: `@Version` on all mutable entities.
-- **Flyway**: 16 migrations (V1–V16). `ddl-auto=validate` in production.
+- **Flyway**: 17 migrations (V1–V17). `ddl-auto=validate` in production.
 - **Turn timers & forfeit**: Named time controls (BLITZ/RAPID/CASUAL/UNLIMITED) chosen per lobby and frozen onto the game at creation (V11), so config changes never alter a live game. `TurnTimerService` runs a **per-player** clock — `DISCARDING_TO_CRIB` lets both players act concurrently, so a single shared clock charged the wrong player. `TimeoutCheckService` sweeps every 5s; `ForfeitService` handles timeouts and resignations and publishes `GameEndedEvent` so `GameService` drops its cached engine handle.
 - **Push notifications**: FCM HTTP v1 via `PushNotificationService`; `FcmConfig` holds credentials (no-op when unconfigured). Sent only when `WebSocketSessionRegistry.isUserOnline()` is false. Events: friend request, challenge received, game found. Device tokens registered via `/api/device-tokens`.
+- **Notifications**: send everything through `UserNotificationService.notify`, which stores the feed row (friend request, friend accepted, challenge received, achievement), then sends the socket message and optional push after the caller's transaction commits. Found games and declined or cancelled challenges are sent but not stored. Never put another player's name in a stored payload: `actor_id` holds who caused it and the name is looked up on read. `removeDeletedAccount` is the hook for account deletion. The feed keeps 200 rows per user, and a daily sweep deletes rows read over 90 days ago. `GET /api/friends/notifications/count` is separate: it counts requests and challenges awaiting an answer.
 - **Bot fallback matchmaking**: after `cribbage.bots.wait-seconds` (default 60s) with no human match, `BotMatchmakingService` joins a human-looking pool bot (16 seeded users with `is_bot`, UUID ids, real `player_stats`) into the quick-match lobby via the normal `joinLobbyById` path. The waiter must be reachable: on a live socket, or registered for push with FCM configured (`PushNotificationService.canReach`). A client returning to the app finds its search or started game through `GET /api/lobbies/quick-match/mine`. `BotMoveService` then plays the bot with jittered per-stage delays (capped at half the turn limit in timed games) by calling `GameService.advanceBotGame` — one engine step per call. Bot games keep `isAIGame = false` so timers, Glicko-2 rating, and the timeout sweep treat the bot like a human; the hard invariant is that a bot id must never land in `CachedGame.aiPlayerId`, which is the legacy synchronous instant-move path. Bots are excluded from the leaderboard, friend search, and friend requests, but their profiles stay public.
 
 ## Database Schema (Flyway Migrations)
@@ -97,6 +98,7 @@ src/main/kotlin/com/jackabee/cribbageclubserver/
 | V14 | (alters games) | Per-game rating outcomes (each player's post-game rating + delta, frozen at game end for history) |
 | V15 | account_tokens (alters users) | Account recovery (email, verified-at, token_version; hashed one-time codes) |
 | V16 | (alters users) | Account deletion (deleted_at) |
+| V17 | notifications | Notification center feed |
 
 ## Serialization
 

@@ -105,6 +105,7 @@ Manual providers (no riverpod_generator — incompatible with Dart 3.11 analyzer
 - `localGameNotifierProvider(gameId)` — Local AI game state per game
 - `analysisProvider(gameId)` — FutureProvider with multi-layer cache
 - `matchmakingProvider` — App-lifetime quick-match search (idle/searching/found/expired); outlives the waiting screen
+- `notificationsProvider` — App-lifetime notification feed and unread count; idle until `App` calls `start()`
 - `selectedCardsProvider(gameId)` — Card selection during discard
 - `gameAnimationProvider(gameId)` — Animation controller per game
 
@@ -116,7 +117,9 @@ Manual providers (no riverpod_generator — incompatible with Dart 3.11 analyzer
 - **Null-aware map elements**: Dart 3.11 syntax `'key': ?nullableValue` (? on value, not key).
 - **WebSocket**: STOMP with exponential backoff reconnection. REST for action ordering guarantees; WebSocket for push updates.
 - **Backgrounding**: On `paused` the app closes the socket on purpose (`WebSocketClient.disconnect`). The server only pushes to users with no socket, so nothing may reconnect it from the background.
-- **User notifications**: `/user/queue/notifications` is shared by every feature. `subscribeToNotifications` hands up raw JSON and holds one callback, currently `MatchmakingNotifier.handleNotification`; dispatch on `type` before giving it to a second consumer.
+- **User notifications**: `/user/queue/notifications` is shared by every feature. `subscribeToNotifications` hands every subscriber the raw JSON, to dispatch on `type`, and `reset` drops them all. `NotificationsNotifier` keeps the feed: the server's list is the source of truth, and every (re)connect fetches it again because the socket doesn't replay.
+- **Banners**: enqueue a `BannerItem` on `notificationBannerQueueProvider`. GAME_FOUND goes to matchmaking first, which has its own banner with Join, so a match is never announced twice. Achievement banners come only from `AchievementSyncService`.
+- **Two counts**: `unreadNotificationCountProvider` is what the player hasn't seen (bell, nav dot). `notificationCountProvider` is requests and challenges awaiting an answer (Friends).
 - **Game actions**: REST-first (not WebSocket) to ensure ordering. WebSocket updates suppressed during REST in-flight (`_actionInFlight` flag).
 
 ## Models & Serialization

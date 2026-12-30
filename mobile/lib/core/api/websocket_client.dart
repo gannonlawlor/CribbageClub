@@ -37,7 +37,8 @@ class WebSocketClient {
   // Callbacks
   void Function()? _onConnectCallback;
   void Function(StompFrame)? _onErrorCallback;
-  void Function(ConnectionStatus)? onStatusChange;
+  final List<void Function(ConnectionStatus)> _statusListeners = [];
+  final Set<void Function(Map<String, dynamic>)> _notificationListeners = {};
 
   WebSocketClient({
     required AuthService authService,
@@ -48,10 +49,20 @@ class WebSocketClient {
   ConnectionStatus get status => _status;
   bool get isConnected => _stompClient?.connected ?? false;
 
+  /// Calls [listener] on every status change until it is removed, including
+  /// across [reset].
+  void addStatusListener(void Function(ConnectionStatus) listener) =>
+      _statusListeners.add(listener);
+
+  void removeStatusListener(void Function(ConnectionStatus) listener) =>
+      _statusListeners.remove(listener);
+
   void _setStatus(ConnectionStatus newStatus) {
     if (_status != newStatus) {
       _status = newStatus;
-      onStatusChange?.call(newStatus);
+      for (final listener in [..._statusListeners]) {
+        listener(newStatus);
+      }
     }
   }
 
@@ -101,6 +112,7 @@ class WebSocketClient {
   void reset() {
     disconnect();
     _pendingSubscriptions.clear();
+    _notificationListeners.clear();
     _onConnectCallback = null;
     _onErrorCallback = null;
   }
@@ -134,9 +146,10 @@ class WebSocketClient {
         onConnect: (frame) {
           if (generation != _generation) return;
           _reconnectAttempts = 0;
-          _setStatus(ConnectionStatus.connected);
-          // Re-subscribe to all tracked subscriptions
+          // Subscribe before announcing the connection, so a listener that
+          // catches up over REST can't miss what happens in between.
           _resubscribeAll();
+          _setStatus(ConnectionStatus.connected);
           _onConnectCallback?.call();
         },
         onStompError: (frame) {
@@ -286,15 +299,19 @@ class WebSocketClient {
 
   /// Everything the server sends this user outside a game, as raw JSON. The
   /// queue is shared by several features, told apart by the `type` field, so
-  /// dispatching is left to the caller.
+  /// every caller's [onNotification] gets every message, until [reset].
   void subscribeToNotifications({
     required void Function(Map<String, dynamic>) onNotification,
   }) {
-    _subscriptions['user-notifications']?.call(unsubscribeHeaders: {});
+    _notificationListeners.add(onNotification);
+    if (_pendingSubscriptions.containsKey('user-notifications')) return;
 
     void callback(StompFrame frame) {
       if (frame.body == null) return;
-      onNotification(jsonDecode(frame.body!) as Map<String, dynamic>);
+      final json = jsonDecode(frame.body!) as Map<String, dynamic>;
+      for (final listener in [..._notificationListeners]) {
+        listener(json);
+      }
     }
 
     _pendingSubscriptions['user-notifications'] = _SubscriptionInfo(

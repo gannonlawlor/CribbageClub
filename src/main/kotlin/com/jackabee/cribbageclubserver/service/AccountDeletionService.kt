@@ -39,6 +39,7 @@ class AccountDeletionService(
     private val accountData: AccountDataRepository,
     private val lobbyService: LobbyService,
     private val forfeitService: ForfeitService,
+    private val userNotificationService: UserNotificationService,
     private val passwordEncoder: PasswordEncoder,
     private val objectMapper: ObjectMapper,
     private val userAuthStateCache: UserAuthStateCache,
@@ -94,6 +95,8 @@ class AccountDeletionService(
         // games read next are all there will be.
         lobbyService.removeDeletedAccount(userId)
         closeGames(userId)
+        // After the games, since resigning one can still unlock something.
+        userNotificationService.removeDeletedAccount(userId)
         accountData.deleteAccountRows(userId)
 
         user.username = "deleted_" + UUID.randomUUID().toString().replace("-", "").take(USERNAME_SUFFIX_LENGTH)

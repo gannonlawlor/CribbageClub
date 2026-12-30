@@ -15,6 +15,8 @@ import com.jackabee.cribbageclubserver.repository.LobbyRepository
 import com.jackabee.cribbageclubserver.repository.UserRepository
 import com.jackabee.cribbageclubserver.testutil.FakeEmailConfig
 import com.jackabee.cribbageclubserver.testutil.FakeMailSenderHolder
+import com.jackabee.cribbageclubserver.websocket.ChallengeNotification
+import com.jackabee.cribbageclubserver.websocket.FriendAcceptedNotification
 import com.fasterxml.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -44,6 +46,7 @@ class AccountDeletionServiceTest {
     @Autowired private lateinit var forfeitService: ForfeitService
     @Autowired private lateinit var lobbyService: LobbyService
     @Autowired private lateinit var friendService: FriendService
+    @Autowired private lateinit var notifications: UserNotificationService
     @Autowired private lateinit var deviceTokenService: DeviceTokenService
     @Autowired private lateinit var achievementService: AchievementService
     @Autowired private lateinit var statsService: PlayerStatsService
@@ -140,7 +143,8 @@ class AccountDeletionServiceTest {
         assertEquals(
             setOf(
                 "users.id", "games.player1_id", "games.player2_id", "games.winner_id",
-                "games.current_player_id", "games.state_json", "lobbies.players_json"
+                "games.current_player_id", "games.state_json", "lobbies.players_json",
+                "notifications.actor_id"
             ),
             placesContaining(me.id).toSet() + "games.current_player_id"
         )
@@ -234,6 +238,40 @@ class AccountDeletionServiceTest {
     }
 
     // ── Who may delete, and access afterwards ───────────────────────
+
+    @Test
+    fun `its notifications go, and it is anonymous and settled in other feeds`() {
+        val me = register()
+        val friend = register()
+        val stranger = register()
+        befriend(friend, me)
+        friendService.sendFriendRequest(me.id, stranger.name)
+        val challenge = lobbyService.createChallenge(me.id, me.name, friend.id)
+        notifications.notify(
+            friend.id, ChallengeNotification(lobbyId = challenge.id, fromUserId = me.id, fromUsername = me.name)
+        )
+        assertTrue(notifications.list(me.id, limit = 10).items.isNotEmpty())
+        assertEquals(1, notifications.unreadCount(stranger.id))
+
+        deletion.deleteAccount(me.id, PASSWORD)
+
+        assertEquals(emptyList(), notifications.list(me.id, limit = 10).items)
+        assertEquals(0, notifications.unreadCount(stranger.id))
+        // Making a friend also unlocks an achievement, which names nobody.
+        val seen = listOf(friend, stranger).flatMap { notifications.list(it.id, limit = 10).items }
+            .filter { it.type != "ACHIEVEMENT_UNLOCKED" }
+        assertEquals(3, seen.size)
+        for (item in seen) {
+            assertEquals(DELETED_PLAYER_NAME, item.payload["fromDisplayName"] ?: item.payload["displayName"])
+        }
+        assertThrows<IllegalArgumentException> {
+            notifications.notify(
+                friend.id,
+                FriendAcceptedNotification(friendshipId = "f", userId = me.id, username = me.name, displayName = null)
+            )
+        }
+        assertEquals(emptyList(), placesContaining(me.name))
+    }
 
     @Test
     fun `a full account needs its password and is untouched without it`() {

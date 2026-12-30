@@ -1,8 +1,11 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../shared/widgets/achievement_banner.dart';
+import '../../features/profile/widgets/achievements_section.dart'
+    show tierColor;
+import '../../shared/widgets/achievement_glyph.dart';
+import '../../shared/widgets/notification_banner.dart';
 import '../auth/auth_provider.dart';
 import '../models/achievement.dart';
 import 'platform_achievements.dart';
@@ -13,10 +16,22 @@ import 'platform_achievements.dart';
 /// persisted silently instead.
 const int _maxFirstSyncBanners = 3;
 
-/// Fetch-and-diff achievement sync (the plan's chosen mechanism — the client
-/// doesn't subscribe to /user/queue/notifications).
+BannerItem _bannerFor(AchievementStatus achievement) => BannerItem(
+  key: 'achievement-${achievement.key}',
+  kicker: 'ACHIEVEMENT UNLOCKED',
+  title: achievement.name,
+  subtitle: achievement.description,
+  icon: Icons.emoji_events,
+  color: (colors) => tierColor(achievement.tier, colors),
+  leading: (color) =>
+      AchievementGlyph(achievementKey: achievement.key, size: 22, color: color),
+  route: '/me',
+);
+
+/// Fetch-and-diff achievement sync.
 ///
-/// At key moments (game over, import, puzzle solve, friend accept, login) the
+/// At key moments (game over, import, puzzle solve, friend accept, login, or a
+/// live ACHIEVEMENT_UNLOCKED message) the
 /// caller runs [sync]: fetch the merged view, diff earned keys against the
 /// per-user celebrated set in SharedPreferences, banner the new ones, and
 /// re-push all earned to Game Center / Play Games. Platform unlocks are
@@ -55,7 +70,9 @@ class AchievementSyncService {
           ...{...celebrated, ...unlocked.map((a) => a.key)},
         ]);
         if (!firstSync || fresh.length <= _maxFirstSyncBanners) {
-          _ref.read(achievementBannerQueueProvider.notifier).enqueue(fresh);
+          _ref
+              .read(notificationBannerQueueProvider.notifier)
+              .enqueue(fresh.map(_bannerFor));
         }
         // The profile section is stale the moment something unlocks.
         _ref.invalidate(myAchievementsProvider);

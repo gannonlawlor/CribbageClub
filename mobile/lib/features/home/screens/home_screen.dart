@@ -25,6 +25,7 @@ import '../../game/state/game_providers.dart';
 import '../../game/widgets/card_widget.dart';
 import '../../lobby/state/matchmaking_provider.dart';
 import '../widgets/email_prompt_banner.dart';
+import '../../notifications/widgets/notification_bell.dart';
 
 final _isCreatingGameProvider = StateProvider<bool>((ref) => false);
 
@@ -450,6 +451,7 @@ class _Header extends ConsumerWidget {
               ),
             ),
           ),
+          if (auth.isLoggedIn) const NotificationBell(),
           chip,
         ],
       ),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,15 +9,34 @@ import 'package:cribbage_club/core/api/rest_client.dart';
 import 'package:cribbage_club/core/models/achievement.dart';
 import 'package:cribbage_club/core/services/achievement_service.dart';
 import 'package:cribbage_club/core/services/platform_achievements.dart';
-import 'package:cribbage_club/shared/widgets/achievement_banner.dart';
+import 'package:cribbage_club/shared/widgets/notification_banner.dart';
 
 /// Catalog keys the backend serves — mirrors the Achievement enum.
 const _allKeys = [
-  'FIRST_GAME', 'FIRST_WIN', 'WINS_10', 'WINS_50', 'WINS_100',
-  'STREAK_5', 'STREAK_10', 'BEAT_AI_MEDIUM', 'BEAT_AI_HARD', 'SKUNK',
-  'DOUBLE_SKUNK', 'SKUNK_AI_HARD', 'COMEBACK', 'HAND_20', 'HAND_24',
-  'HAND_29', 'CRIB_12', 'HIS_HEELS', 'PEG_31', 'PEG_12_ROUND',
-  'FIRST_ONLINE_WIN', 'RATING_1600', 'FRIEND_ADDED', 'PUZZLE_FIRST',
+  'FIRST_GAME',
+  'FIRST_WIN',
+  'WINS_10',
+  'WINS_50',
+  'WINS_100',
+  'STREAK_5',
+  'STREAK_10',
+  'BEAT_AI_MEDIUM',
+  'BEAT_AI_HARD',
+  'SKUNK',
+  'DOUBLE_SKUNK',
+  'SKUNK_AI_HARD',
+  'COMEBACK',
+  'HAND_20',
+  'HAND_24',
+  'HAND_29',
+  'CRIB_12',
+  'HIS_HEELS',
+  'PEG_31',
+  'PEG_12_ROUND',
+  'FIRST_ONLINE_WIN',
+  'RATING_1600',
+  'FRIEND_ADDED',
+  'PUZZLE_FIRST',
   'PUZZLE_OPTIMAL_10',
 ];
 
@@ -30,14 +50,22 @@ AchievementStatus _status(String key, {bool unlocked = false, int sort = 0}) =>
       sortOrder: sort,
     );
 
+BannerItem _banner(String key) => BannerItem(
+  key: key,
+  kicker: 'KICKER',
+  title: key,
+  subtitle: '',
+  icon: Icons.star,
+  color: (colors) => colors.accent,
+);
+
 class _FakeRestClient extends RestClient {
   AchievementsResponse response;
 
   _FakeRestClient(this.response) : super(authService: AuthService());
 
   @override
-  Future<AchievementsResponse> getAchievements(String userId) async =>
-      response;
+  Future<AchievementsResponse> getAchievements(String userId) async => response;
 }
 
 /// Platform layer that records instead of talking to Game Center.
@@ -92,8 +120,7 @@ void main() {
   });
 
   group('AchievementSyncService.sync', () {
-    test('banners a fresh unlock once and persists it as celebrated',
-        () async {
+    test('banners a fresh unlock once and persists it as celebrated', () async {
       SharedPreferences.setMockInitialValues({
         // An earlier sync has already celebrated FIRST_GAME.
         'celebrated_achievements_user1': ['FIRST_GAME'],
@@ -116,23 +143,23 @@ void main() {
       await service.sync();
 
       // Only the not-yet-celebrated unlock banners.
-      expect(
-        c.read(achievementBannerQueueProvider).map((a) => a.key),
-        ['FIRST_WIN'],
-      );
+      expect(c.read(notificationBannerQueueProvider).map((a) => a.key), [
+        'achievement-FIRST_WIN',
+      ]);
+      expect(c.read(notificationBannerQueueProvider).single.route, '/me');
       // Every unlock mirrors to the platform, celebrated or not.
       expect(platform.unlockedKeys, ['FIRST_GAME', 'FIRST_WIN']);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getStringList('celebrated_achievements_user1')!.toSet(),
-        {'FIRST_GAME', 'FIRST_WIN'},
-      );
+      expect(prefs.getStringList('celebrated_achievements_user1')!.toSet(), {
+        'FIRST_GAME',
+        'FIRST_WIN',
+      });
 
       // A second sync with the same server state banners nothing new.
-      c.read(achievementBannerQueueProvider.notifier).popCurrent();
+      c.read(notificationBannerQueueProvider.notifier).popCurrent();
       await service.sync();
-      expect(c.read(achievementBannerQueueProvider), isEmpty);
+      expect(c.read(notificationBannerQueueProvider), isEmpty);
     });
 
     test('a large first-ever sync celebrates silently', () async {
@@ -155,21 +182,18 @@ void main() {
 
       // No banner flood on device catch-up — but everything is persisted
       // and mirrored.
-      expect(c.read(achievementBannerQueueProvider), isEmpty);
+      expect(c.read(notificationBannerQueueProvider), isEmpty);
       expect(platform.unlockedKeys.length, 6);
       final prefs = await SharedPreferences.getInstance();
-      expect(
-        prefs.getStringList('celebrated_achievements_user1')!.length,
-        6,
-      );
+      expect(prefs.getStringList('celebrated_achievements_user1')!.length, 6);
     });
   });
 
-  group('AchievementBannerQueue', () {
+  group('NotificationBannerQueue', () {
     test('enqueues in order, dedupes pending, pops from the front', () {
-      final queue = AchievementBannerQueue();
-      queue.enqueue([_status('A'), _status('B')]);
-      queue.enqueue([_status('B'), _status('C')]);
+      final queue = NotificationBannerQueue();
+      queue.enqueue([_banner('A'), _banner('B')]);
+      queue.enqueue([_banner('B'), _banner('C')]);
 
       expect(queue.state.map((a) => a.key), ['A', 'B', 'C']);
 
