@@ -40,7 +40,8 @@ Multiplayer updates use STOMP over SockJS at `/ws`.
 
 ## Mobile
 
-Install Flutter with Dart 3.11 or newer and the Rust toolchain. iOS builds also
+Install Flutter with `mise install` (the version is pinned in `mise.toml`) and
+the Rust toolchain. iOS builds also
 need macOS and Xcode; Android builds need the Android SDK.
 
 ```bash

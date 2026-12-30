@@ -6,7 +6,7 @@ Flutter app for iOS and Android built from a single Dart 3.11+ codebase. Support
 
 ### Prerequisites
 
-- Flutter SDK 3.11+ (stable channel)
+- Flutter 3.50.4, pinned in the root `mise.toml` (`mise install`)
 - Xcode (for iOS builds)
 - Android Studio or Android SDK (for Android builds)
 - Rust toolchain (for building the native engine)

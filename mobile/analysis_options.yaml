@@ -14,6 +14,10 @@ analyzer:
   # unresolved pubspec; it is not our code and must not fail `flutter analyze`.
   exclude:
     - rust_builder/cargokit/**
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
 
 linter:
   # The lint rules applied to this project can be customized in the
