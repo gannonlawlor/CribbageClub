@@ -103,6 +103,7 @@ Manual providers (no riverpod_generator — incompatible with Dart 3.11 analyzer
 - `gameNotifierProvider(gameId)` — Online game state per game
 - `localGameNotifierProvider(gameId)` — Local AI game state per game
 - `analysisProvider(gameId)` — FutureProvider with multi-layer cache
+- `matchmakingProvider` — App-lifetime quick-match search (idle/searching/found/expired); outlives the waiting screen
 - `selectedCardsProvider(gameId)` — Card selection during discard
 - `gameAnimationProvider(gameId)` — Animation controller per game
 
@@ -113,6 +114,8 @@ Manual providers (no riverpod_generator — incompatible with Dart 3.11 analyzer
 - **Card model**: Named `PlayingCard` to avoid conflict with Flutter's `Card` widget.
 - **Null-aware map elements**: Dart 3.11 syntax `'key': ?nullableValue` (? on value, not key).
 - **WebSocket**: STOMP with exponential backoff reconnection. REST for action ordering guarantees; WebSocket for push updates.
+- **Backgrounding**: On `paused` the app closes the socket on purpose (`WebSocketClient.disconnect`). The server only pushes to users with no socket, so nothing may reconnect it from the background.
+- **User notifications**: `/user/queue/notifications` is shared by every feature. `subscribeToNotifications` hands up raw JSON and holds one callback, currently `MatchmakingNotifier.handleNotification`; dispatch on `type` before giving it to a second consumer.
 - **Game actions**: REST-first (not WebSocket) to ensure ordering. WebSocket updates suppressed during REST in-flight (`_actionInFlight` flag).
 
 ## Models & Serialization
@@ -139,6 +142,14 @@ Manual providers (no riverpod_generator — incompatible with Dart 3.11 analyzer
 | Leaderboard | ~90% | Top-3 podium, "My Rank" card, win streaks, rich tiles, pull-to-refresh |
 | Sound/haptics | ~95% | audioplayers with per-event WAV files (all events), settings toggles |
 | Settings | ~90% | System/dark/light theme, sound, haptics toggles; SharedPreferences persistence |
+
+## Push Notifications
+
+- **iOS Firebase config** is in the repo, one per flavor, at `ios/config/{dev,alpha}/GoogleService-Info.plist`. The "Copy Firebase Config" build phase copies the right one into the app by build configuration name, so nothing belongs in `ios/Runner/`.
+- **Android Firebase config** is not in the repo. Put `google-services.json` in `android/app/src/{dev,alpha}/` (or `android/app/`) to test push. Without it the app builds and runs with push disabled.
+- **iOS signing**: `Runner.entitlements` asks for `aps-environment`, so both App IDs (`com.jackabee.cribbageClub` and `.alpha`) need the Push Notifications capability, and Firebase needs an APNs key.
+- **Android status bar icon** is `drawable/ic_notification`, white on transparent.
+- Delivery can only be tested on a physical device.
 
 ## Build Notes
 
