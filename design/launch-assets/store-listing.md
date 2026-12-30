@@ -186,12 +186,13 @@ Every answer below is derived directly from what `mobile/` and `src/` currently 
 | --- | --- | --- | --- | --- | --- |
 | **User ID / Account Identifiers** | Server-generated UUID `userId`, chosen `username`, optional `displayName`, guest flag | Yes | No | App Functionality (auth, multiplayer identity, profiles, leaderboards) | `src/main/kotlin/com/jackabee/cribbageclubserver/entity/UserEntity.kt`, `src/main/kotlin/com/jackabee/cribbageclubserver/controller/AuthController.kt`, `src/main/resources/db/migration/V1__initial_schema.sql`, `mobile/lib/core/auth/auth_service.dart` |
 | **Account Credentials** | Password sent during register/login/upgrade and stored hashed (`passwordHash`) on server; JWT token cached locally in `SharedPreferences` | Yes | No | App Functionality (account authentication) | `mobile/lib/core/api/rest_client.dart` (`register`, `login`, `upgrade`), `src/main/kotlin/com/jackabee/cribbageclubserver/entity/UserEntity.kt`, `mobile/lib/core/auth/auth_service.dart` |
+| **Email Address** | Email given at sign-up, guest upgrade or in Settings, plus when it was verified. One-time codes are stored hashed | Yes | No | App Functionality (password and username recovery) | `src/main/resources/db/migration/V15__account_recovery.sql`, `src/main/kotlin/com/jackabee/cribbageclubserver/service/AccountRecoveryService.kt`, `mobile/lib/features/settings/screens/email_settings_screen.dart` |
 | **Device / Push Token** | Firebase Cloud Messaging (FCM) device token + platform (`IOS`/`ANDROID`), registered via `POST /api/device-tokens` and removed via `DELETE /api/device-tokens` on sign-out | Yes (`user_id` FK in `device_tokens`) | No | App Functionality (offline push notifications for friend requests, challenges, matched games, achievements) | `mobile/lib/core/services/push_notification_service.dart`, `src/main/kotlin/com/jackabee/cribbageclubserver/controller/DeviceTokenController.kt`, `src/main/kotlin/com/jackabee/cribbageclubserver/entity/DeviceTokenEntity.kt`, `src/main/resources/db/migration/V10__device_tokens.sql` |
 | **Gameplay & Social Content** | Active/completed game moves and scores, uploaded local AI games, discard analysis cache, daily puzzle solves, ratings and stats, friendships, challenges, lobby titles, achievement unlocks/progress | Yes | No | App Functionality (gameplay, stats, history, social play, achievements) | `mobile/lib/core/services/game_upload_service.dart`, `mobile/lib/core/services/achievement_service.dart`, `src/main/resources/db/migration/V1__initial_schema.sql` through `V14__game_rating_history.sql` |
 | **Platform Gaming Identity (Optional)** | Best-effort sign-in to Apple Game Center / Google Play Games via `games_services` to mirror achievement unlocks | Managed by Apple / Google | No | App Functionality (platform achievement mirroring) | `mobile/pubspec.yaml` (`games_services`), `mobile/lib/core/services/platform_achievements.dart` |
 
 ### Data Explicitly NOT Collected Today
-- **No Contact Info:** No email address, phone number, or physical address is requested or stored anywhere in `AuthController.kt` or `UserEntity.kt`. *(Re-check once the account-recovery branch merges if email collection is added.)*
+- **No Other Contact Info:** No phone number, physical address or contacts list is requested or stored. Email is collected (see the table above).
 - **No Analytics or Crash SDKs:** `mobile/pubspec.yaml` includes `firebase_core` and `firebase_messaging` only (guarded by `mobile/lib/core/services/firebase_availability.dart`). No Firebase Analytics, Crashlytics, Sentry, or ad SDKs are present.
 - **No Cross-App Tracking or Ad IDs:** No IDFA/AAID collection, no ad networks, no `NSUserTrackingUsageDescription` in `mobile/ios/Runner/Info.plist`.
 - **No Sensitive Device Permissions:** `mobile/ios/Runner/Info.plist` and `mobile/android/app/src/main/AndroidManifest.xml` request no location, camera, microphone, contacts, photos, or health data.
@@ -201,6 +202,7 @@ Every answer below is derived directly from what `mobile/` and `src/` currently 
 ### Suggested Apple App Privacy Selections
 - **Do you or your third-party partners collect data from this app?** Yes.
 - **Data categories to declare (all under "Data Linked to You" → "App Functionality"; "Data Used to Track You" = None):**
+  - **Contact Info → Email Address** (account recovery)
   - **Identifiers → User ID** (username, display name, server user ID)
   - **Identifiers → Device ID** (FCM push token linked to user ID for notifications; also review Apple's Firebase Messaging guidance)
   - **User Content → Gameplay Content** (game histories, stats, ratings, puzzles, achievements, friend graph)
@@ -209,8 +211,9 @@ Every answer below is derived directly from what `mobile/` and `src/` currently 
 ### Suggested Google Play Data Safety Selections
 - **Does your app collect or share any of the required user data types?** Collects: Yes. Shares with third parties: Review Firebase Cloud Messaging handling (FCM token transit to Google FCM for push delivery) and Game Center / Play Games mirroring.
 - **Is all user data encrypted in transit?** Yes (verify production API & WebSocket run strictly over HTTPS/WSS before checking Yes).
-- **Do you provide a way for users to request that their data be deleted?** **Owner action required** — Google Play mandates an in-app and web-accessible account/data deletion flow for apps that support account creation (`POST /api/auth/register`). Verify deletion support and publish the deletion URL before Play submission.
+- **Do you provide a way for users to request that their data be deleted?** Yes, in the app: Settings → Delete account (`DELETE /api/auth/me`). **Owner action required:** Google Play also needs a public web page for deletion requests, which does not exist yet. Games against other people are kept without the player's name; the privacy policy must say so, and must cover server logs and backups.
 - **Data types:**
+  - **Personal info → Email address** (Collected, Account management)
   - **Personal info → User IDs** (Collected, Account management & App functionality, Optional only if playing offline/guest without registering — mark Required if online features need a user ID)
   - **App activity → Other actions / In-game data** (Collected, App functionality: games, ratings, puzzles, achievements)
   - **Device or other IDs** (Collected, App functionality: FCM push token)
@@ -219,9 +222,9 @@ Every answer below is derived directly from what `mobile/` and `src/` currently 
 
 ## 5. Owner Action Checklist (Must Supply Before Submission)
 
-1. **Privacy Policy URL:** Required by both App Store Connect and Google Play Console (must match the final privacy label and cover any account-recovery email added later).
+1. **Privacy Policy URL:** Required by both App Store Connect and Google Play Console (must match the final privacy label and cover email addresses, the email provider, server logs and backups).
 2. **Support URL** (required by App Store Connect) and optional **Marketing URL**.
-3. **Account & Data Deletion Path / URL:** Required by both Apple (in-app account deletion for apps with account creation) and Google Play (in-app + web deletion link). Confirm implementation status before release.
+3. **Account & Data Deletion URL:** In-app deletion is built, which covers Apple. Google Play also needs a public deletion page.
 4. **Age Rating Questionnaire Answers:** Complete Apple's Age Rating form and Google Play's IARC questionnaire. Based on current code: classic card game, no real-money gambling, no simulated casino/betting mechanics, no loot boxes/IAP, no free-text in-game chat (only usernames, friend requests, and lobby titles).
 5. **Privacy Label Confirmation:** Confirm the draft Apple App Privacy and Google Play Data Safety answers above against the final merged release build (especially after the account-recovery branch merges and after verifying the exact Firebase SDK versions' privacy manifests).
 6. **Production Web Origin:** Prepend the live `https://...` origin to `og:image` and `twitter:image` (and add `og:url`) in `web/index.html` once the production domain is finalized, because social crawlers require absolute URLs.
