@@ -1,11 +1,13 @@
 import { type FormEvent, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useAuthStore } from '@/auth/auth-store'
+import { signupEmailRules } from './email-rules'
 
 export function LoginPage() {
   const [params, setParams] = useSearchParams()
   const isRegister = params.get("mode") === "register"
   const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const { login, register, loginAsGuest, isLoading, error } = useAuthStore()
   const navigate = useNavigate()
@@ -14,7 +16,7 @@ export function LoginPage() {
     e.preventDefault()
     try {
       if (isRegister) {
-        await register({ username, password })
+        await register({ username, password, email: email.trim() })
       } else {
         await login({ username, password })
       }
@@ -50,6 +52,20 @@ export function LoginPage() {
           className="w-full bg-white/10 border border-white/20 rounded px-4 py-2 text-white placeholder-white/40 outline-none focus:border-[var(--green-300)]"
           required
         />
+        {isRegister && (
+          <>
+            <label htmlFor="email" className="block text-sm text-[var(--text-2)]">Email</label>
+            <input
+              id="email" autoComplete="email"
+              type="email"
+              {...signupEmailRules}
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-white/10 border border-white/20 rounded px-4 py-2 text-white placeholder-white/40 outline-none focus:border-[var(--green-300)]"
+            />
+          </>
+        )}
         <label htmlFor="password" className="block text-sm text-[var(--text-2)]">Password</label>
         <input
           id="password" autoComplete={isRegister ? "new-password" : "current-password"}
