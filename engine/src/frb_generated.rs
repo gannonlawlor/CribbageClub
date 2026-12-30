@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 877538062;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1339629214;
 
 // Section: executor
 
@@ -358,6 +358,48 @@ fn wire__crate__api__simple__engine_new_impl(
                     api_player2_id,
                     api_player2_name,
                     api_seed,
+                )?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__simple__engine_new_with_deck_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "engine_new_with_deck",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_game_id = <String>::sse_decode(&mut deserializer);
+            let api_player1_id = <String>::sse_decode(&mut deserializer);
+            let api_player1_name = <String>::sse_decode(&mut deserializer);
+            let api_player2_id = <String>::sse_decode(&mut deserializer);
+            let api_player2_name = <String>::sse_decode(&mut deserializer);
+            let api_deck_json = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::simple::engine_new_with_deck(
+                    api_game_id,
+                    api_player1_id,
+                    api_player1_name,
+                    api_player2_id,
+                    api_player2_name,
+                    api_deck_json,
                 )?;
                 Ok(output_ok)
             })())
@@ -707,11 +749,12 @@ fn pde_ffi_dispatcher_sync_impl(
         ),
         6 => wire__crate__api__simple__engine_dev_set_score_impl(ptr, rust_vec_len, data_len),
         7 => wire__crate__api__simple__engine_new_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__simple__engine_process_ai_json_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__simple__engine_restore_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__simple__explain_keep_json_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__simple__glicko2_calculate_json_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__simple__init_app_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__simple__engine_new_with_deck_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__simple__engine_process_ai_json_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__simple__engine_restore_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__simple__explain_keep_json_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__simple__glicko2_calculate_json_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__simple__init_app_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

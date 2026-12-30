@@ -86,6 +86,7 @@ mobile/lib/
 │   ├── daily_puzzle/  # Daily puzzle with streak tracking
 │   ├── friends/       # Friend list, requests, challenges
 │   ├── lobby/         # Lobby waiting room
+│   ├── tutorial/      # Lessons + coached guided hand (`local_tutorial_` games)
 │   └── puzzle/        # Custom puzzle mode (skeleton)
 ├── shared/
 │   ├── widgets/       # LoadingOverlay, AuthRequired

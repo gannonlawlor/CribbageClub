@@ -5,6 +5,7 @@ import '../../../config/constants.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/services/settings_provider.dart';
 import '../animation/animation_event.dart';
+import '../animation/game_animation_controller.dart';
 import '../state/game_providers.dart';
 
 /// Overlay that shows animated "+N" popups when scores change.
@@ -59,11 +60,14 @@ class _ScorePopupOverlayState extends ConsumerState<ScorePopupOverlay>
 
   int _nextId = 0;
 
+  /// Held because `ref` can no longer be read by the time dispose runs.
+  late final GameAnimationController _animations;
+
   @override
   void initState() {
     super.initState();
-    final controller = ref.read(gameAnimationProvider(widget.gameId));
-    controller.addListener(_onAnimationEvent);
+    _animations = ref.read(gameAnimationProvider(widget.gameId));
+    _animations.addListener(_onAnimationEvent);
   }
 
   @override
@@ -71,16 +75,13 @@ class _ScorePopupOverlayState extends ConsumerState<ScorePopupOverlay>
     // Without this the animation controller keeps calling back into a dead
     // widget, and the callback reads `ref` — "Cannot use ref after the widget
     // was disposed" every time a game update lands after you navigate away.
-    ref
-        .read(gameAnimationProvider(widget.gameId))
-        .removeListener(_onAnimationEvent);
+    _animations.removeListener(_onAnimationEvent);
     _activePopup?.controller.dispose();
     super.dispose();
   }
 
   void _onAnimationEvent() {
-    final controller = ref.read(gameAnimationProvider(widget.gameId));
-    for (final event in controller.events) {
+    for (final event in _animations.events) {
       if (event is ScoreChangedEvent) {
         // Live-merge: same player absorbs into the active popup — but a hand
         // and a crib count are separate scores and each keep their own pill,

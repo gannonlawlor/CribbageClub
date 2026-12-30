@@ -8,6 +8,7 @@ import com.fasterxml.jackson.module.kotlin.readValue
 import com.jackabee.cribbageclubserver.model.action.GameAction
 import com.jackabee.cribbageclubserver.model.card.Card
 import com.jackabee.cribbageclubserver.model.card.Rank
+import com.jackabee.cribbageclubserver.model.card.Suit
 import com.jackabee.cribbageclubserver.model.game.GameHistoryEvent
 import com.jackabee.cribbageclubserver.model.game.GameStage
 import com.jackabee.cribbageclubserver.model.game.GameState
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /**
  * Cross-platform parity test verifying the Kotlin/JNA bridge produces
@@ -176,6 +178,56 @@ class RustEngineParityTest {
                 finalState.players[1].score,
                 "P2 final score mismatch"
             )
+        }
+    }
+
+    /** The fixture's game at pegging, with [p1] to answer p2's 31 and p2 holding [p2]. */
+    private fun storedAtThirtyOne(p1: Card, p2: Card): GameState {
+        val state = parseSnapshotState(getSnapshots(), "after_cut")
+        return state.copy(
+            players = listOf(
+                state.players[0].copy(hand = listOf(p1)),
+                state.players[1].copy(hand = listOf(p2), score = 2),
+            ),
+            playedCards = listOf(Rank.KING, Rank.QUEEN, Rank.JACK, Rank.ACE).map { Card(it, Suit.CLUBS) },
+            peggingCount = 31,
+            currentPlayerId = "p1",
+        )
+    }
+
+    @Test
+    fun `a game stored at 31 resumes with two Gos that score nothing`() {
+        val p1Card = Card(Rank.TWO, Suit.HEARTS)
+        val p2Card = Card(Rank.FOUR, Suit.HEARTS)
+        adapter.restoreEngine(storedAtThirtyOne(p1Card, p2Card)).use { engine ->
+            val before = adapter.getState(engine).players.map { it.score }
+            adapter.applyAction(engine, GameAction.Go("p1"))
+            val fresh = adapter.applyAction(engine, GameAction.Go("p2"))
+            assertEquals(before, fresh.players.map { it.score })
+            assertEquals(0, fresh.peggingCount)
+            assertEquals("p1", fresh.currentPlayerId)
+
+            adapter.applyAction(engine, GameAction.PlayCard("p1", p1Card))
+            val ended = adapter.applyAction(engine, GameAction.PlayCard("p2", p2Card))
+            assertEquals(GameStage.COUNTING, ended.stage)
+            assertEquals(before[1] + 1, ended.players[1].score)
+            val lastPlay = ended.history.filterIsInstance<GameHistoryEvent.CardPlayed>().last()
+            assertEquals(1, lastPlay.pointsScored)
+            assertEquals("Last card", lastPlay.scoringReason)
+        }
+    }
+
+    @Test
+    fun `Go with a playable card is rejected and changes nothing`() {
+        val state = storedAtThirtyOne(Card(Rank.TWO, Suit.HEARTS), Card(Rank.FOUR, Suit.HEARTS))
+            .copy(playedCards = emptyList(), peggingCount = 0)
+        adapter.restoreEngine(state).use { engine ->
+            val before = adapter.getState(engine)
+            assertFailsWith<RustEngineException> { adapter.applyAction(engine, GameAction.Go("p1")) }
+            // Events are stamped as they are parsed, so compare how many there are.
+            val after = adapter.getState(engine)
+            assertEquals(before.history.size, after.history.size)
+            assertEquals(before.copy(history = emptyList()), after.copy(history = emptyList()))
         }
     }
 

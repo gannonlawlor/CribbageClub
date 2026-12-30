@@ -29,6 +29,9 @@ class AppConstants {
   static const String animationSpeedKey = 'animation_speed';
   static const String puzzlePickDiscardsKey = 'puzzle_pick_discards';
   static const String opponentHandDisplayKey = 'opponent_hand_display';
+  static const String showLearnTileKey = 'show_learn_tile';
+  static const String tutorialStepKey = 'tutorial_step';
+  static const String tutorialCompletedKey = 'tutorial_completed';
 
   // Card dimensions
   static const double cardAspectRatio = 2.5 / 3.5;

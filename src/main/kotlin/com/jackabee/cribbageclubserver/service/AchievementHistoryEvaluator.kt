@@ -35,7 +35,7 @@ class AchievementHistoryEvaluator {
                         awarded += Achievement.CRIB_12
                     }
 
-                // The non-dealer cuts, so a nobs jack scores for the player
+                // The non-dealer cuts, so a cut jack scores for the player
                 // who didn't cut.
                 is GameHistoryEvent.DeckCut ->
                     if (event.dealerScoredNobs && event.cuttingPlayerId != userId) {

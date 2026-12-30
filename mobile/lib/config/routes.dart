@@ -20,6 +20,7 @@ import '../features/profile/screens/profile_screen.dart';
 import '../features/replay/screens/replay_screen.dart';
 import '../features/settings/screens/email_settings_screen.dart';
 import '../features/settings/screens/settings_screen.dart';
+import '../features/tutorial/screens/tutorial_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   // Only what redirects need: a new router resets navigation, so rebuilding on
@@ -142,6 +143,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/practice-puzzle',
         pageBuilder: (context, state) =>
             const MaterialPage(child: PracticePuzzleScreen()),
+      ),
+      GoRoute(
+        path: '/learn',
+        pageBuilder: (context, state) =>
+            const MaterialPage(child: TutorialScreen()),
       ),
       GoRoute(
         path: '/settings',

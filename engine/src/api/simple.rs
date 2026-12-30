@@ -5,7 +5,7 @@
 //! Trait objects can't cross FFI, so AI difficulty is passed as an enum
 //! and resolved on the Rust side.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::ai::ai_player::{self, AIDifficulty};
 use crate::analysis::{discard_analyzer, glicko2};
@@ -47,6 +47,36 @@ pub fn engine_new(
     ];
     let deck = seed.map(Deck::with_seed);
     GameEngine::new(game_id, players, deck)
+        .map(|inner| RustGameEngine { inner })
+        .map_err(|e| e.to_string())
+}
+
+/// Create a new game dealt from a fixed deck order (JSON array of 52 unique
+/// cards). Player 1 deals and takes `deck[0..6]`, player 2 takes
+/// `deck[6..12]`, and `deck[32]` is the cut. Later rounds reshuffle.
+pub fn engine_new_with_deck(
+    game_id: String,
+    player1_id: String,
+    player1_name: String,
+    player2_id: String,
+    player2_name: String,
+    deck_json: String,
+) -> Result<RustGameEngine, String> {
+    let cards: Vec<Card> =
+        serde_json::from_str(&deck_json).map_err(|e| format!("JSON parse error: {e}"))?;
+    let unique: HashSet<Card> = cards.iter().copied().collect();
+    if cards.len() != 52 || unique.len() != 52 {
+        return Err(format!(
+            "Deck must have exactly 52 unique cards (got {} cards, {} unique)",
+            cards.len(),
+            unique.len()
+        ));
+    }
+    let players = vec![
+        Player::new(player1_id, player1_name),
+        Player::new(player2_id, player2_name),
+    ];
+    GameEngine::new(game_id, players, Some(Deck::from_cards(cards)))
         .map(|inner| RustGameEngine { inner })
         .map_err(|e| e.to_string())
 }

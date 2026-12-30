@@ -59,6 +59,11 @@ class SettingsService {
     await prefs.setString(AppConstants.opponentHandDisplayKey, key);
   }
 
+  Future<void> setShowLearnTile(bool show) async {
+    final prefs = await _preferences;
+    await prefs.setBool(AppConstants.showLearnTileKey, show);
+  }
+
   Future<void> setAnimationSpeed(double speed) async {
     final prefs = await _preferences;
     await prefs.setDouble(AppConstants.animationSpeedKey, speed);
@@ -78,6 +83,7 @@ class SettingsService {
       double animationSpeed,
       bool puzzlePickDiscards,
       String? opponentHandDisplay,
+      bool showLearnTile,
     })
   >
   loadAll() async {
@@ -95,6 +101,7 @@ class SettingsService {
       puzzlePickDiscards:
           prefs.getBool(AppConstants.puzzlePickDiscardsKey) ?? false,
       opponentHandDisplay: prefs.getString(AppConstants.opponentHandDisplayKey),
+      showLearnTile: prefs.getBool(AppConstants.showLearnTileKey) ?? true,
     );
   }
 }

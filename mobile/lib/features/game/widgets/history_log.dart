@@ -96,7 +96,7 @@ class HistoryLog extends StatelessWidget {
           actorId: cuttingPlayerId,
           text: 'cut',
           cards: [cutCard],
-          textAfter: dealerScoredNobs ? '· nobs +2' : '',
+          textAfter: dealerScoredNobs ? '· his heels +2' : '',
         ),
       CardPlayed(
         :final playerId,

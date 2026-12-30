@@ -17,7 +17,7 @@
         "after_counting": {
           "history_event_count": 20,
           "p1_score": 13,
-          "p2_score": 10
+          "p2_score": 11
         },
         "after_cut": {
           "crib": [
@@ -1203,8 +1203,8 @@
               },
               "newCount": 28,
               "playerId": "p2",
-              "pointsScored": 0,
-              "scoringReason": null,
+              "pointsScored": 1,
+              "scoringReason": "Last card",
               "type": "CardPlayed"
             },
             {
@@ -1225,7 +1225,7 @@
               "hand": [],
               "id": "p2",
               "name": "Player 2",
-              "score": 0
+              "score": 1
             }
           ],
           "remainingDeck": [

@@ -16,8 +16,11 @@ import '../../../shared/widgets/game_history_row.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../daily_puzzle/state/puzzle_provider.dart';
 import '../../profile/state/my_profile_provider.dart';
+import '../../tutorial/state/tutorial_progress_provider.dart';
+import '../../tutorial/widgets/tutorial_dialogs.dart';
 import '../../../core/services/local_game_history_provider.dart';
 import '../../../core/services/local_game_history_service.dart';
+import '../../../core/services/settings_provider.dart';
 import '../../game/state/game_providers.dart';
 import '../../game/widgets/card_widget.dart';
 import '../widgets/email_prompt_banner.dart';
@@ -147,6 +150,9 @@ class HomeScreen extends ConsumerWidget {
                                 Expanded(child: _PuzzleModeCard()),
                               ],
                             ),
+
+                            if (ref.watch(settingsProvider).showLearnTile)
+                              const _LearnCard(),
 
                             const _RecentGamesSection(),
                           ],
@@ -616,12 +622,14 @@ class _Card extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Color? color;
 
   const _Card({
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(14, 12, 14, 12),
     this.onTap,
+    this.onLongPress,
     this.color,
   });
 
@@ -634,6 +642,7 @@ class _Card extends StatelessWidget {
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: radius,
         child: Container(
           padding: padding,
@@ -1253,6 +1262,75 @@ class _Knob extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+/// The way into the tutorial. Long-press removes it at any time; the × only
+/// appears once the tutorial has been completed.
+class _LearnCard extends ConsumerWidget {
+  const _LearnCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
+    final completed = ref.watch(tutorialProgressProvider).completed;
+
+    return _Card(
+      onTap: () => context.push('/learn'),
+      onLongPress: () => showRemoveLearnTileDialog(context, ref),
+      child: Row(
+        children: [
+          _IconTile(
+            child: Text(
+              '15',
+              style: TextStyle(
+                color: colors.selectedBorder,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Learn cribbage',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  completed
+                      ? 'Play it again anytime'
+                      : 'A short playable introduction',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textTertiary, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          if (completed)
+            IconButton(
+              icon: Icon(Icons.close, size: 18, color: colors.textTertiary),
+              tooltip: 'Remove from home',
+              onPressed: () => showRemoveLearnTileDialog(context, ref),
+            )
+          else ...[
+            const SizedBox(width: 12),
+            Icon(Icons.chevron_right, size: 18, color: colors.textDisabled),
+          ],
+        ],
+      ),
     );
   }
 }

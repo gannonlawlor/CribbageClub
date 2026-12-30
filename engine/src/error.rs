@@ -20,6 +20,9 @@ pub enum EngineError {
         card_value: u8,
         current_count: i32,
     },
+    GoWithPlayableCard {
+        current_count: i32,
+    },
     InvalidPlayerCount {
         count: usize,
     },
@@ -49,6 +52,12 @@ impl fmt::Display for EngineError {
                 write!(
                     f,
                     "Card value {card_value} would exceed 31 (current count: {current_count})"
+                )
+            }
+            EngineError::GoWithPlayableCard { current_count } => {
+                write!(
+                    f,
+                    "Cannot say Go with a playable card (current count: {current_count})"
                 )
             }
             EngineError::InvalidPlayerCount { count } => {

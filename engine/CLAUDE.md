@@ -48,7 +48,7 @@ engine/src/
 │   ├── mod.rs
 │   └── discard_analyzer.rs  # Exhaustive discard analysis (all 15 keeps)
 ├── api/
-│   └── simple.rs         # flutter_rust_bridge FFI functions (12 public)
+│   └── simple.rs         # flutter_rust_bridge FFI functions (13 public)
 ├── c_api.rs              # C-compatible FFI for JNA (backend)
 ├── wasm_api.rs           # wasm-bindgen FFI for web (feature: wasm-web)
 └── frb_generated.rs      # flutter_rust_bridge auto-generated glue
@@ -60,6 +60,8 @@ Test fixtures at `engine/tests/fixtures/game_scenarios.json`.
 
 ### Game Engine (`game_engine.rs`)
 - Full cribbage rules: dealing, discarding, cutting, pegging (to 31), counting, dealer rotation
+- Every count ends in exactly one of 2 for 31, 1 for a Go (both players pass, scored by whoever laid the last card) or 1 for the last card of the hand (part of its `CardPlayed` event; not paid when that card makes 31)
+- After a 31 both players still pass with a `Go` worth 0, so clients can show the 31 and stored games resume; a `Go` with a playable card is an error
 - Stage-based state machine with validation
 - History tracking of all game events
 - `Game::new()`, `Game::apply_action()`, `Game::restore(state)`
@@ -84,8 +86,9 @@ Three difficulty levels implementing `AiPlayer` trait:
 
 ### FFI Layer
 
-**flutter_rust_bridge (`api/simple.rs`)** — 12 public functions:
+**flutter_rust_bridge (`api/simple.rs`)** — 13 public functions:
 - `engine_new(p1, p2, difficulty)` — Create new game (returns JSON state)
+- `engine_new_with_deck(..., deck_json)` — Create a game from a fixed 52-card order (guided tutorial hand)
 - `engine_apply_action_json(state, action)` — Apply action (returns JSON state)
 - `engine_process_ai_json(state, difficulty)` — Process AI turn (returns JSON state)
 - `analyze_discards_json(hand, is_dealer)` — Analyze all 15 discards (returns JSON)

@@ -25,6 +25,25 @@ RustGameEngine engineNew({
   seed: seed,
 );
 
+/// Create a new game dealt from a fixed deck order (JSON array of 52 unique
+/// cards). Player 1 deals and takes `deck[0..6]`, player 2 takes
+/// `deck[6..12]`, and `deck[32]` is the cut. Later rounds reshuffle.
+RustGameEngine engineNewWithDeck({
+  required String gameId,
+  required String player1Id,
+  required String player1Name,
+  required String player2Id,
+  required String player2Name,
+  required String deckJson,
+}) => RustLib.instance.api.crateApiSimpleEngineNewWithDeck(
+  gameId: gameId,
+  player1Id: player1Id,
+  player1Name: player1Name,
+  player2Id: player2Id,
+  player2Name: player2Name,
+  deckJson: deckJson,
+);
+
 /// Restore a game from a serialized GameState JSON string.
 RustGameEngine engineRestore({required String stateJson}) =>
     RustLib.instance.api.crateApiSimpleEngineRestore(stateJson: stateJson);
