@@ -16,8 +16,8 @@ would leave stolen tokens working.
   chose codes over links.
 
 **Verified codebase facts that shape the design:**
-- `users` (V1 + alters) has NO email column. Latest migration is **V13**; **V14 is
-  reserved by the planned notification center — this feature uses V15.**
+- `users` (V1 + alters) has NO email column. Latest migration is **V14**
+  (`V14__game_rating_history.sql`) — **this feature uses V15.**
 - `UserEntity` uses the `Persistable<String>` client-assigned-id pattern
   (src/main/kotlin/com/jackabee/cribbageclubserver/entity/UserEntity.kt).
 - Auth DTOs are declared at the bottom of

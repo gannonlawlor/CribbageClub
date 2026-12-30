@@ -12,8 +12,8 @@ React web app (admin-only routes). Role model chosen: `role VARCHAR` (`USER`/`AD
 rather than `is_admin boolean` — leaves room for `MODERATOR` without another migration.
 
 **Verified codebase facts that shape the design:**
-- Latest migration is **V13**; **V14 is reserved by the planned notification center and
-  V15 by the account-recovery plan — this feature uses V16** (single migration; the audit
+- Latest migration is **V14** (`V14__game_rating_history.sql`); **V15 is reserved by the
+  account-recovery plan — this feature uses V16** (single migration; the audit
   table fits in V16, no V17 needed).
 - `SecurityConfig` filterChain: permitAll list, then `/api/**` authenticated, then
   `anyRequest().permitAll()`. **No `@EnableMethodSecurity`, no roles anywhere**;

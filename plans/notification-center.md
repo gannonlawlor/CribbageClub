@@ -4,9 +4,9 @@
 
 Every real-time social event already publishes a typed DTO to STOMP `/user/queue/notifications` via `NotificationWebSocketService` (`src/main/kotlin/com/jackabee/cribbageclubserver/websocket/NotificationWebSocketService.kt`): FRIEND_REQUEST, FRIEND_ACCEPTED, CHALLENGE_RECEIVED/DECLINED/CANCELLED, GAME_FOUND, ACHIEVEMENT_UNLOCKED. Delivery is fire-and-forget on an in-memory SimpleBroker — nothing persisted or replayed — and **the mobile app never subscribes to that queue**. The only notification UI today is a count dot from `GET /api/friends/notifications/count` (`FriendController.kt:97`, pending friend requests + pending challenges, computed on read) fetched on screen mount via `notificationCountProvider`. Push (FCM) fires only when the user is offline (`PushNotificationService.sendIfOffline`). On mobile, the STOMP client connects lazily and only from `GameNotifier` (`game_providers.dart:133`), and `WebSocketClient.onStatusChange` is a single-slot callback owned by `GameNotifier` — both need attention for an app-wide feed.
 
-Confirmed product decision: full notification center — persisted history (V14), read/unread, feed screen, replay, unread badge on the bottom nav profile tab.
+Confirmed product decision: full notification center — persisted history (V17), read/unread, feed screen, replay, unread badge on the bottom nav profile tab.
 
-**Migration numbering: this feature uses V14.** (V15 is reserved by plans/account-recovery.md, V16 by plans/admin-controls.md.)
+**Migration numbering: this feature uses V17.** (V14 is taken by `V14__game_rating_history.sql`; V15 is reserved by plans/account-recovery.md, V16 by plans/admin-controls.md. Land it after both, because Flyway rejects lower versions that arrive later.)
 
 **Coordination note:** plans/play-while-waiting.md also adds a `/user/queue/notifications` subscription (GAME_FOUND only) and mounts an overlay host. Whichever lands second builds on the first's `subscribeToNotifications` in `websocket_client.dart`; this plan's generalized `NotificationBannerHost` supersedes any matchmaking-only banner styling.
 
@@ -18,7 +18,7 @@ Key decisions:
 
 ## Phase 1 — Backend: persistence + shared emit path
 
-**New `src/main/resources/db/migration/V14__notifications.sql`:**
+**New `src/main/resources/db/migration/V17__notifications.sql`:**
 ```sql
 CREATE TABLE notifications (
     id VARCHAR(255) PRIMARY KEY,
@@ -103,7 +103,7 @@ Transactionality: `notify` inserts join the caller's transaction where one exist
 ## Phase 5 — Retention polish + deploy
 
 - Verify per-user cap query performance (single-user, index-backed delete on the insert path).
-- Staging: push to master → CI image → pull/restart on titan; Flyway applies V14 on boot; check `/actuator/health` and logs.
+- Staging: push to master → CI image → pull/restart on titan; Flyway applies V17 on boot; check `/actuator/health` and logs.
 
 ## Verification
 
