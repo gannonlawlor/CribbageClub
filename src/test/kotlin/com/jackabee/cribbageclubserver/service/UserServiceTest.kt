@@ -168,4 +168,28 @@ class UserServiceTest {
         val upgraded = userService.upgradeGuest(guest.userId, "defaultdisplay1", "password123", null)
         assertEquals("defaultdisplay1", upgraded.displayName)
     }
+
+    // This context has no SMTP settings, like staging today.
+
+    @Test
+    fun `should keep an email given at sign-up unverified when email is not configured`() {
+        val result = userService.register("emailnosmtp", "password123", null, " Someone@Example.com ")
+
+        assertEquals("someone@example.com", result.email)
+        assertFalse(result.emailVerified)
+        assertEquals("emailnosmtp", userService.login("emailnosmtp", "password123").username)
+    }
+
+    @Test
+    fun `should let two accounts give the same unverified email`() {
+        userService.register("sameemail1", "password123", null, "same@example.com")
+        assertNotNull(userService.register("sameemail2", "password123", null, "same@example.com").token)
+    }
+
+    @Test
+    fun `should reject a malformed email`() {
+        assertThrows<IllegalArgumentException> {
+            userService.register("bademail1", "password123", null, "not-an-email")
+        }
+    }
 }

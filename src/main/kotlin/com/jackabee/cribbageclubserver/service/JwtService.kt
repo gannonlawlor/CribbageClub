@@ -13,9 +13,13 @@ class JwtService(
     @Value("\${jwt.secret}") private val secret: String,
     @Value("\${jwt.expiration-ms:86400000}") private val expirationMs: Long
 ) {
+    companion object {
+        private const val TOKEN_VERSION_CLAIM = "tv"
+    }
+
     private val key: SecretKey = Keys.hmacShaKeyFor(secret.toByteArray(Charsets.UTF_8))
 
-    fun generateToken(userId: String, username: String, isGuest: Boolean = false): String {
+    fun generateToken(userId: String, username: String, isGuest: Boolean = false, tokenVersion: Int = 0): String {
         val now = Date()
         val expiry = Date(now.time + expirationMs)
 
@@ -23,6 +27,7 @@ class JwtService(
             .subject(userId)
             .claim("username", username)
             .claim("isGuest", isGuest)
+            .claim(TOKEN_VERSION_CLAIM, tokenVersion)
             .issuedAt(now)
             .expiration(expiry)
             .signWith(key)
@@ -52,6 +57,10 @@ class JwtService(
             false
         }
     }
+
+    /** Tokens issued before versioning have no claim and count as version 0. */
+    fun getTokenVersionFromToken(token: String): Int =
+        (getClaims(token)?.get(TOKEN_VERSION_CLAIM) as? Number)?.toInt() ?: 0
 
     fun isTokenValid(token: String): Boolean {
         return try {

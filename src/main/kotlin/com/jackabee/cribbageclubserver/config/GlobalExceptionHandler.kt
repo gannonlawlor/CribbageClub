@@ -1,5 +1,6 @@
 package com.jackabee.cribbageclubserver.config
 
+import com.jackabee.cribbageclubserver.service.EmailUnavailableException
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -33,6 +34,17 @@ class GlobalExceptionHandler {
                 status = 409,
                 error = "Conflict",
                 message = ex.message ?: "Invalid state"
+            ))
+    }
+
+    @ExceptionHandler(EmailUnavailableException::class)
+    fun handleEmailUnavailable(ex: EmailUnavailableException): ResponseEntity<ErrorResponse> {
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ErrorResponse(
+                status = 503,
+                error = "Service Unavailable",
+                message = ex.message ?: "Email is unavailable"
             ))
     }
 

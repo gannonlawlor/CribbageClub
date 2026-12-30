@@ -13,7 +13,9 @@ import java.util.UUID
 class UserService(
     private val userRepository: UserRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val jwtService: JwtService
+    private val jwtService: JwtService,
+    private val emailService: EmailService,
+    private val accountRecoveryService: AccountRecoveryService
 ) {
     private val logger = LoggerFactory.getLogger(UserService::class.java)
 
@@ -22,27 +24,30 @@ class UserService(
         val userId: String,
         val username: String,
         val displayName: String?,
-        val isGuest: Boolean = false
+        val isGuest: Boolean = false,
+        val email: String? = null,
+        val emailVerified: Boolean = false
     )
 
     @Transactional
-    fun register(username: String, password: String, displayName: String?): AuthResponse {
+    fun register(username: String, password: String, displayName: String?, email: String? = null): AuthResponse {
         require(username.length >= 3) { "Username must be at least 3 characters" }
-        require(password.length >= 6) { "Password must be at least 6 characters" }
+        requireValidPassword(password)
+        val address = parseSignupEmail(email)
         require(!userRepository.existsByUsername(username)) { "Username already taken" }
 
         val user = UserEntity(
             id = UUID.randomUUID().toString(),
             username = username,
             passwordHash = passwordEncoder.encode(password),
-            displayName = displayName ?: username
+            displayName = displayName ?: username,
+            email = address
         )
         val saved = userRepository.save(user)
         logger.info("Registered user: {}", username)
 
-        val savedId = saved.id!!
-        val token = jwtService.generateToken(savedId, saved.username)
-        return AuthResponse(token, savedId, saved.username, saved.displayName)
+        accountRecoveryService.startVerification(saved)
+        return jwtService.issueAuthResponse(saved)
     }
 
     @Transactional
@@ -60,9 +65,7 @@ class UserService(
         userRepository.save(user)
         logger.info("User logged in: {}", username)
 
-        val userId = user.id!!
-        val token = jwtService.generateToken(userId, user.username)
-        return AuthResponse(token, userId, user.username, user.displayName)
+        return jwtService.issueAuthResponse(user)
     }
 
     @Transactional
@@ -78,15 +81,20 @@ class UserService(
         val saved = userRepository.save(user)
         logger.info("Created guest user: {}", guestId)
 
-        val savedId = saved.id!!
-        val token = jwtService.generateToken(savedId, saved.username, isGuest = true)
-        return AuthResponse(token, savedId, saved.username, saved.displayName, isGuest = true)
+        return jwtService.issueAuthResponse(saved)
     }
 
     @Transactional
-    fun upgradeGuest(userId: String, username: String, password: String, displayName: String?): AuthResponse {
+    fun upgradeGuest(
+        userId: String,
+        username: String,
+        password: String,
+        displayName: String?,
+        email: String? = null
+    ): AuthResponse {
         require(username.length >= 3) { "Username must be at least 3 characters" }
-        require(password.length >= 6) { "Password must be at least 6 characters" }
+        requireValidPassword(password)
+        val address = parseSignupEmail(email)
         require(!userRepository.existsByUsername(username)) { "Username already taken" }
 
         val user = userRepository.findById(userId).orElse(null)
@@ -97,16 +105,46 @@ class UserService(
         user.passwordHash = passwordEncoder.encode(password)
         user.displayName = displayName ?: username
         user.isGuest = false
+        user.email = address
         userRepository.save(user)
         logger.info("Upgraded guest {} to user {}", userId, username)
 
-        val upgradedId = user.id!!
-        val token = jwtService.generateToken(upgradedId, user.username)
-        return AuthResponse(token, upgradedId, user.username, user.displayName)
+        accountRecoveryService.startVerification(user)
+        return jwtService.issueAuthResponse(user)
     }
 
     fun getUserById(userId: String): UserEntity? {
         return userRepository.findById(userId).orElse(null)
     }
 
+    /**
+     * Required only when this server can send a verification code. Without delivery it
+     * stays optional, so clients that don't ask for an email can still sign up.
+     */
+    private fun parseSignupEmail(email: String?): String? {
+        if (email.isNullOrBlank()) {
+            require(!emailService.isAvailable) { "Email is required" }
+            return null
+        }
+        return EmailAddress.parse(email)
+    }
+}
+
+private const val MIN_PASSWORD_LENGTH = 6
+
+internal fun requireValidPassword(password: String) =
+    require(password.length >= MIN_PASSWORD_LENGTH) { "Password must be at least 6 characters" }
+
+/** Mints a token at the account's current version, with the profile clients store beside it. */
+internal fun JwtService.issueAuthResponse(user: UserEntity): UserService.AuthResponse {
+    val userId = user.id!!
+    return UserService.AuthResponse(
+        token = generateToken(userId, user.username, user.isGuest, user.tokenVersion),
+        userId = userId,
+        username = user.username,
+        displayName = user.displayName,
+        isGuest = user.isGuest,
+        email = user.email,
+        emailVerified = user.emailVerifiedAt != null
+    )
 }

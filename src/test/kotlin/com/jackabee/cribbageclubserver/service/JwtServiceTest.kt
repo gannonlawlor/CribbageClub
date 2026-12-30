@@ -1,10 +1,13 @@
 package com.jackabee.cribbageclubserver.service
 
+import io.jsonwebtoken.Jwts
+import io.jsonwebtoken.security.Keys
 import io.jsonwebtoken.security.WeakKeyException
 import org.junit.jupiter.api.Test
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.autoconfigure.context.PropertyPlaceholderAutoConfiguration
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import java.util.Date
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -98,5 +101,19 @@ class JwtServiceTest {
     @Test
     fun `should return false for isGuest on invalid token`() {
         assertFalse(jwtService.isGuestFromToken("bad.token"))
+    }
+
+    @Test
+    fun `should carry the token version`() {
+        assertEquals(3, jwtService.getTokenVersionFromToken(jwtService.generateToken("u", "name", tokenVersion = 3)))
+    }
+
+    @Test
+    fun `should read a token without a version as version 0`() {
+        val key = Keys.hmacShaKeyFor("test-secret-key-that-is-at-least-256-bits-long-for-hs256!!".toByteArray())
+        val legacy = Jwts.builder().subject("u").claim("username", "name")
+            .expiration(Date(System.currentTimeMillis() + 60_000)).signWith(key).compact()
+        assertTrue(jwtService.isTokenValid(legacy))
+        assertEquals(0, jwtService.getTokenVersionFromToken(legacy))
     }
 }

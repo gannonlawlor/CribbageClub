@@ -11,8 +11,14 @@ import org.springframework.web.filter.OncePerRequestFilter
 
 @Component
 class JwtAuthenticationFilter(
-    private val jwtService: JwtService
+    private val jwtService: JwtService,
+    private val userAuthStateCache: UserAuthStateCache
 ) : OncePerRequestFilter() {
+
+    companion object {
+        /** Set when a request carried a bearer token we refused, so the client gets a 401. */
+        const val TOKEN_REJECTED_ATTRIBUTE = "authTokenRejected"
+    }
 
     override fun doFilterInternal(
         request: HttpServletRequest,
@@ -26,7 +32,9 @@ class JwtAuthenticationFilter(
             val username = jwtService.getUsernameFromToken(token)
             val isGuest = jwtService.isGuestFromToken(token)
 
-            if (userId != null && username != null) {
+            if (userId != null && username != null &&
+                userAuthStateCache.isCurrent(userId, jwtService.getTokenVersionFromToken(token))
+            ) {
                 val auth = UsernamePasswordAuthenticationToken(userId, null, emptyList())
                 SecurityContextHolder.getContext().authentication = auth
 
@@ -34,6 +42,10 @@ class JwtAuthenticationFilter(
                 request.setAttribute("username", username)
                 request.setAttribute("isGuest", isGuest)
             }
+        }
+
+        if (token != null && SecurityContextHolder.getContext().authentication == null) {
+            request.setAttribute(TOKEN_REJECTED_ATTRIBUTE, true)
         }
 
         filterChain.doFilter(request, response)

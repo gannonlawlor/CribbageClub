@@ -1,5 +1,6 @@
 package com.jackabee.cribbageclubserver.config
 
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -7,6 +8,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.security.crypto.password.PasswordEncoder
+import org.springframework.security.web.AuthenticationEntryPoint
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import org.springframework.web.cors.CorsConfiguration
@@ -32,6 +34,10 @@ class SecurityConfig(
                 auth
                     // Public auth endpoints (register, login, guest)
                     .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/guest").permitAll()
+                    // Account recovery, for people who can't sign in
+                    .requestMatchers(
+                        "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/forgot-username"
+                    ).permitAll()
                     .requestMatchers("/api/stats/leaderboard").permitAll()
                     // Catalog is public like profiles; /api/profiles/** already
                     // covers the per-player achievements endpoint.
@@ -44,10 +50,22 @@ class SecurityConfig(
                     .requestMatchers("/api/**").authenticated()
                     .anyRequest().permitAll()
             }
+            .exceptionHandling { it.authenticationEntryPoint(authenticationEntryPoint()) }
             .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter::class.java)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter::class.java)
 
         return http.build()
+    }
+
+    /**
+     * 401 when the client sent a token we refused (expired or revoked), which is what
+     * tells the apps to sign out. Requests with no token keep getting Spring's 403.
+     */
+    private fun authenticationEntryPoint() = AuthenticationEntryPoint { request, response, _ ->
+        val rejected = request.getAttribute(JwtAuthenticationFilter.TOKEN_REJECTED_ATTRIBUTE) == true
+        response.sendError(
+            if (rejected) HttpServletResponse.SC_UNAUTHORIZED else HttpServletResponse.SC_FORBIDDEN
+        )
     }
 
     @Bean
