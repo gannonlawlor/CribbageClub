@@ -48,7 +48,7 @@ engine/src/
 │   ├── mod.rs
 │   └── discard_analyzer.rs  # Exhaustive discard analysis (all 15 keeps)
 ├── api/
-│   └── simple.rs         # flutter_rust_bridge FFI functions (12 public)
+│   └── simple.rs         # flutter_rust_bridge FFI functions (13 public)
 ├── c_api.rs              # C-compatible FFI for JNA (backend)
 ├── wasm_api.rs           # wasm-bindgen FFI for web (feature: wasm-web)
 └── frb_generated.rs      # flutter_rust_bridge auto-generated glue
@@ -84,8 +84,9 @@ Three difficulty levels implementing `AiPlayer` trait:
 
 ### FFI Layer
 
-**flutter_rust_bridge (`api/simple.rs`)** — 12 public functions:
+**flutter_rust_bridge (`api/simple.rs`)** — 13 public functions:
 - `engine_new(p1, p2, difficulty)` — Create new game (returns JSON state)
+- `engine_new_with_deck(..., deck_json)` — Create a game from a fixed 52-card order (guided tutorial hand)
 - `engine_apply_action_json(state, action)` — Apply action (returns JSON state)
 - `engine_process_ai_json(state, difficulty)` — Process AI turn (returns JSON state)
 - `analyze_discards_json(hand, is_dealer)` — Analyze all 15 discards (returns JSON)

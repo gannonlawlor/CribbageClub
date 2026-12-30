@@ -66,7 +66,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => 877538062;
+  int get rustContentHash => 1339629214;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -113,6 +113,15 @@ abstract class RustLibApi extends BaseApi {
     required String player2Id,
     required String player2Name,
     BigInt? seed,
+  });
+
+  RustGameEngine crateApiSimpleEngineNewWithDeck({
+    required String gameId,
+    required String player1Id,
+    required String player1Name,
+    required String player2Id,
+    required String player2Name,
+    required String deckJson,
   });
 
   String crateApiSimpleEngineProcessAiJson({
@@ -407,6 +416,59 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  RustGameEngine crateApiSimpleEngineNewWithDeck({
+    required String gameId,
+    required String player1Id,
+    required String player1Name,
+    required String player2Id,
+    required String player2Name,
+    required String deckJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(gameId, serializer);
+          sse_encode_String(player1Id, serializer);
+          sse_encode_String(player1Name, serializer);
+          sse_encode_String(player2Id, serializer);
+          sse_encode_String(player2Name, serializer);
+          sse_encode_String(deckJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRustGameEngine,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiSimpleEngineNewWithDeckConstMeta,
+        argValues: [
+          gameId,
+          player1Id,
+          player1Name,
+          player2Id,
+          player2Name,
+          deckJson,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSimpleEngineNewWithDeckConstMeta =>
+      const TaskConstMeta(
+        debugName: "engine_new_with_deck",
+        argNames: [
+          "gameId",
+          "player1Id",
+          "player1Name",
+          "player2Id",
+          "player2Name",
+          "deckJson",
+        ],
+      );
+
+  @override
   String crateApiSimpleEngineProcessAiJson({
     required RustGameEngine engine,
     required String aiPlayerId,
@@ -424,7 +486,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(aiPlayerId, serializer);
           sse_encode_String(difficulty, serializer);
           sse_encode_u_32(maxIterations, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -450,7 +512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(stateJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData:
@@ -480,7 +542,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(handJson, serializer);
           sse_encode_String(keepJson, serializer);
           sse_encode_bool(isDealer, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -520,7 +582,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_f_64(opponentDeviation, serializer);
           sse_encode_f_64(opponentVolatility, serializer);
           sse_encode_f_64(score, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -561,7 +623,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
