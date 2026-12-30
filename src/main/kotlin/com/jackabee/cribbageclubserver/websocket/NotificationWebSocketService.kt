@@ -50,6 +50,8 @@ data class GameFoundNotification(
     val type: String = "GAME_FOUND",
     val gameId: String,
     val opponentName: String,
+    /** Lobby the game started from, so a client can tell its own search from another lobby. */
+    val lobbyId: String? = null,
     val timestamp: Long = System.currentTimeMillis()
 )
 

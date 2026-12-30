@@ -46,6 +46,9 @@ class DeviceTokenService(
         return deviceTokenRepository.findByUserId(userId)
     }
 
+    fun hasTokensForUser(userId: String): Boolean =
+        deviceTokenRepository.existsByUserId(userId)
+
     @Transactional
     fun removeToken(token: String) {
         deviceTokenRepository.deleteByToken(token)

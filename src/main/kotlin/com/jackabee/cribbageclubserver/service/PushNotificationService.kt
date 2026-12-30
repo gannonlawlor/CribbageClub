@@ -20,6 +20,10 @@ class PushNotificationService(
     private val logger = LoggerFactory.getLogger(PushNotificationService::class.java)
     private val httpClient = HttpClient.newHttpClient()
 
+    /** Whether a push to this user could be delivered: FCM is configured and they have a device token. */
+    fun canReach(userId: String): Boolean =
+        fcmConfig.credentials != null && deviceTokenService.hasTokensForUser(userId)
+
     fun sendIfOffline(userId: String, title: String, body: String, data: Map<String, String> = emptyMap()) {
         if (fcmConfig.credentials == null) {
             logger.debug("FCM not configured — skipping push for user {}", userId)

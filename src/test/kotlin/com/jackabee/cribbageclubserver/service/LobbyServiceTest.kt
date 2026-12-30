@@ -6,6 +6,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import com.jackabee.cribbageclubserver.websocket.WebSocketSessionRegistry
+import java.time.Instant
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -20,6 +23,9 @@ class LobbyServiceTest {
 
     @Autowired
     private lateinit var lobbyRepository: LobbyRepository
+
+    @Autowired
+    private lateinit var sessionRegistry: WebSocketSessionRegistry
 
     @Test
     fun `should create lobby and persist to database`() {
@@ -191,5 +197,103 @@ class LobbyServiceTest {
         assertNotNull(fromDb)
         assertTrue(fromDb.isPrivate)
         assertEquals(lobby.inviteCode, fromDb.inviteCode)
+    }
+
+    private fun age(lobbyId: String, updatedAt: Instant) {
+        val entity = lobbyRepository.findById(lobbyId).get()
+        entity.updatedAt = updatedAt
+        lobbyRepository.save(entity)
+    }
+
+    private fun quickMatchLobby(userId: String) =
+        lobbyService.createLobby("Quick Game", userId, "Alice", isQuickMatch = true)
+
+    @Test
+    fun `cleanup refreshes a quick-match search whose player is online`() {
+        val userId = "sweep-${UUID.randomUUID()}"
+        val lobby = quickMatchLobby(userId)
+        age(lobby.id, Instant.now().minusSeconds(3600))
+        val threshold = Instant.now().minusSeconds(900)
+        sessionRegistry.registerConnection("session-$userId", userId)
+
+        try {
+            val removed = lobbyService.removeInactiveLobbies(threshold)
+
+            assertFalse(lobby.id in removed)
+            assertTrue(lobbyRepository.findById(lobby.id).get().updatedAt.isAfter(threshold))
+        } finally {
+            sessionRegistry.unregisterConnection("session-$userId")
+        }
+    }
+
+    @Test
+    fun `cleanup removes a quick-match search whose player is offline`() {
+        val lobby = quickMatchLobby("sweep-${UUID.randomUUID()}")
+        age(lobby.id, Instant.now().minusSeconds(3600))
+
+        val removed = lobbyService.removeInactiveLobbies(Instant.now().minusSeconds(900))
+
+        assertTrue(lobby.id in removed)
+        assertNull(lobbyService.getLobby(lobby.id))
+    }
+
+    @Test
+    fun `cleanup still removes stale in-game and non-quick-match lobbies of online players`() {
+        val userId = "sweep-${UUID.randomUUID()}"
+        val started = quickMatchLobby(userId)
+        lobbyService.joinLobbyById(started.id, "sweep-opponent", "Bob")
+        val custom = lobbyService.createLobby("Custom", userId, "Alice")
+        listOf(started.id, custom.id).forEach { age(it, Instant.now().minusSeconds(3600)) }
+        sessionRegistry.registerConnection("session-$userId", userId)
+
+        try {
+            val removed = lobbyService.removeInactiveLobbies(Instant.now().minusSeconds(900))
+
+            assertTrue(removed.containsAll(listOf(started.id, custom.id)))
+        } finally {
+            sessionRegistry.unregisterConnection("session-$userId")
+        }
+    }
+
+    @Test
+    fun `finds the game a search turned into`() {
+        val userId = "mine-${UUID.randomUUID()}"
+        val lobby = quickMatchLobby(userId)
+        val joined = lobbyService.joinLobbyById(lobby.id, "mine-opponent", "Bob")
+
+        val mine = lobbyService.findQuickMatchLobbyForUser(userId)
+
+        assertEquals(LobbyStatus.IN_GAME, mine?.status)
+        assertEquals(joined.gameState?.gameId, mine?.gameId)
+    }
+
+    @Test
+    fun `prefers a game that started after an outstanding search`() {
+        val userId = "mine-${UUID.randomUUID()}"
+        val found = quickMatchLobby(userId)
+        val waiting = quickMatchLobby(userId)
+        age(waiting.id, Instant.now().minusSeconds(60))
+        lobbyService.joinLobbyById(found.id, "mine-opponent", "Bob")
+
+        assertEquals(found.id, lobbyService.findQuickMatchLobbyForUser(userId)?.id)
+    }
+
+    @Test
+    fun `an earlier game does not hide a newer search`() {
+        val userId = "mine-${UUID.randomUUID()}"
+        val earlier = quickMatchLobby(userId)
+        lobbyService.joinLobbyById(earlier.id, "mine-opponent", "Bob")
+        age(earlier.id, Instant.now().minusSeconds(300))
+        val waiting = quickMatchLobby(userId)
+
+        assertEquals(waiting.id, lobbyService.findQuickMatchLobbyForUser(userId)?.id)
+    }
+
+    @Test
+    fun `ignores lobbies that are not quick-match`() {
+        val userId = "mine-${UUID.randomUUID()}"
+        lobbyService.createLobby("Custom", userId, "Alice")
+
+        assertNull(lobbyService.findQuickMatchLobbyForUser(userId))
     }
 }

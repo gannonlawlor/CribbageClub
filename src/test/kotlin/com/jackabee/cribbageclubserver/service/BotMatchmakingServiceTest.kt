@@ -36,6 +36,7 @@ class BotMatchmakingServiceTest {
     private val playerStatsRepository = mock<PlayerStatsRepository>()
     private val gameRepository = mock<GameRepository>()
     private val sessionRegistry = mock<WebSocketSessionRegistry>()
+    private val pushNotificationService = mock<PushNotificationService>()
     private val props = BotProperties()
     private val mapper: ObjectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
 
@@ -45,7 +46,7 @@ class BotMatchmakingServiceTest {
     fun setUp() {
         service = BotMatchmakingService(
             lobbyService, lobbyRepository, userRepository, playerStatsRepository,
-            gameRepository, sessionRegistry, props, mapper,
+            gameRepository, sessionRegistry, pushNotificationService, props, mapper,
         )
     }
 
@@ -124,10 +125,25 @@ class BotMatchmakingServiceTest {
     }
 
     @Test
-    fun `skips offline waiters`() {
+    fun `fills for an offline waiter who can be reached by push`() {
+        stubLobbies(waitingLobby())
+        whenever(sessionRegistry.isUserOnline("u1")).thenReturn(false)
+        whenever(pushNotificationService.canReach("u1")).thenReturn(true)
+        val bots = listOf(bot("b1", "mollyq", 1500.0))
+        whenever(userRepository.findByIsBotTrue()).thenReturn(bots)
+        stubJoinSucceeds()
+
+        service.sweep()
+
+        verify(lobbyService).joinLobbyById(eq("lobby_1"), eq("b1"), any())
+    }
+
+    @Test
+    fun `skips offline waiters who cannot be reached by push`() {
         // Matching an absent player would start their clock and cost them a rated game.
         stubLobbies(waitingLobby())
         whenever(sessionRegistry.isUserOnline("u1")).thenReturn(false)
+        whenever(pushNotificationService.canReach("u1")).thenReturn(false)
 
         service.sweep()
 

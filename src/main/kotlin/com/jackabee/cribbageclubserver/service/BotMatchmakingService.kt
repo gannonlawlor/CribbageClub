@@ -40,6 +40,7 @@ class BotMatchmakingService(
     private val playerStatsRepository: PlayerStatsRepository,
     private val gameRepository: GameRepository,
     private val sessionRegistry: WebSocketSessionRegistry,
+    private val pushNotificationService: PushNotificationService,
     private val botProperties: BotProperties,
     private val objectMapper: ObjectMapper,
 ) {
@@ -77,9 +78,13 @@ class BotMatchmakingService(
         val players: List<LobbyPlayer> = objectMapper.readValue(entity.playersJson)
         val waiter = players.singleOrNull() ?: return
 
-        // Matching an absent player would start their clock and hand them a rated
-        // loss; leave the lobby for the cleanup sweep instead.
-        if (!sessionRegistry.isUserOnline(waiter.id)) return
+        // Match anyone we can reach. A player with no socket and no way to get a
+        // push would never learn the game started and would take a rated timeout
+        // loss, so leave their lobby for the cleanup sweep.
+        //
+        // Accepted trade-off: a pushed player's clock starts when the game is
+        // created, not when they open it. The time bank covers a prompt return.
+        if (!sessionRegistry.isUserOnline(waiter.id) && !pushNotificationService.canReach(waiter.id)) return
 
         val bot = selectBot(waiter.id)
         if (bot != null) {

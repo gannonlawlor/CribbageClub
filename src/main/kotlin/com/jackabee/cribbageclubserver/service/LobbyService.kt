@@ -9,22 +9,26 @@ import com.jackabee.cribbageclubserver.model.player.Player
 import com.jackabee.cribbageclubserver.repository.LobbyRepository
 import com.jackabee.cribbageclubserver.websocket.GameFoundNotification
 import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
+import com.jackabee.cribbageclubserver.websocket.WebSocketSessionRegistry
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import org.springframework.transaction.annotation.Transactional
 import org.slf4j.LoggerFactory
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.stereotype.Service
 import java.time.Instant
 import kotlin.random.Random
 
 @Service
+@Suppress("LongParameterList") // Persistence, game start, and both notification channels.
 class LobbyService(
     private val gameService: GameService,
     private val lobbyRepository: LobbyRepository,
     private val objectMapper: ObjectMapper,
     private val notificationService: NotificationWebSocketService,
     private val pushNotificationService: PushNotificationService,
-    private val turnTimerService: TurnTimerService
+    private val turnTimerService: TurnTimerService,
+    private val sessionRegistry: WebSocketSessionRegistry
 ) {
     private val logger = LoggerFactory.getLogger(LobbyService::class.java)
 
@@ -146,6 +150,22 @@ class LobbyService(
     }
 
     /**
+     * The quick-match lobby a returning client should pick back up: a search still
+     * WAITING, or one that became a game while the player was away (IN_GAME).
+     *
+     * The most recently updated wins, so a game that started after the player began
+     * searching beats that search, while a search begun after an earlier game isn't
+     * hidden by that game's leftover lobby.
+     */
+    fun findQuickMatchLobbyForUser(userId: String): Lobby? =
+        listOf(LobbyStatus.WAITING, LobbyStatus.IN_GAME)
+            .flatMap { lobbyRepository.findByStatusAndIsPrivateFalseAndChallengedUserIdIsNull(it.name) }
+            .filter { it.isQuickMatch }
+            .sortedByDescending { it.updatedAt }
+            .map { toLobby(it) }
+            .firstOrNull { lobby -> lobby.players.any { it.id == userId } }
+
+    /**
      * Joins a player to a lobby.
      *
      * @param lobbyId The ID of the lobby to join
@@ -193,7 +213,7 @@ class LobbyService(
             logger.info("Auto-started game {} from private lobby {}", gameState.gameId, lobby.id)
 
             // Notify the waiting player that the game is ready
-            notifyGameFound(updatedLobby.players, playerId, playerName, gameState.gameId)
+            notifyGameFound(startedLobby, playerId, playerName, gameState.gameId)
 
             return JoinByCodeResult(lobby = startedLobby, gameState = gameState)
         }
@@ -257,6 +277,9 @@ class LobbyService(
      * Removes lobbies that have been inactive (still WAITING) since before the threshold.
      * Started lobbies (IN_GAME) are also removed if stale.
      *
+     * A quick-match search whose player is still connected is refreshed instead: they
+     * are watching it, so it must not disappear from the queue underneath them.
+     *
      * @return The list of removed lobby IDs
      */
     fun removeInactiveLobbies(inactiveThreshold: Instant): List<String> {
@@ -264,7 +287,10 @@ class LobbyService(
 
         val allLobbies = lobbyRepository.findAll()
         for (entity in allLobbies) {
-            if (entity.updatedAt.isBefore(inactiveThreshold)) {
+            if (!entity.updatedAt.isBefore(inactiveThreshold)) continue
+            if (isActiveSearch(entity)) {
+                touch(entity)
+            } else {
                 lobbyRepository.deleteById(entity.id)
                 removed.add(entity.id)
             }
@@ -274,6 +300,21 @@ class LobbyService(
             logger.info("Cleaned up {} inactive lobbies", removed.size)
         }
         return removed
+    }
+
+    private fun isActiveSearch(entity: LobbyEntity): Boolean =
+        entity.isQuickMatch &&
+            entity.status == LobbyStatus.WAITING.name &&
+            toLobby(entity).players.any { sessionRegistry.isUserOnline(it.id) }
+
+    private fun touch(entity: LobbyEntity) {
+        entity.updatedAt = Instant.now()
+        try {
+            lobbyRepository.save(entity)
+        } catch (e: OptimisticLockingFailureException) {
+            // Someone joined or left since the query, so the lobby is already fresh (or gone).
+            logger.debug("Lobby {} changed during cleanup: {}", entity.id, e.message)
+        }
     }
 
     /**
@@ -345,7 +386,7 @@ class LobbyService(
             logger.info("Auto-started game {} from lobby {}", gameState.gameId, lobbyId)
 
             // Notify the waiting player that the game is ready
-            notifyGameFound(updatedLobby.players, playerId, playerName, gameState.gameId)
+            notifyGameFound(startedLobby, playerId, playerName, gameState.gameId)
 
             return JoinByCodeResult(lobby = startedLobby, gameState = gameState)
         }
@@ -353,18 +394,23 @@ class LobbyService(
         return JoinByCodeResult(lobby = updatedLobby)
     }
 
-    private fun notifyGameFound(players: List<LobbyPlayer>, joinerId: String, joinerName: String, gameId: String) {
-        for (player in players) {
+    private fun notifyGameFound(lobby: Lobby, joinerId: String, joinerName: String, gameId: String) {
+        for (player in lobby.players) {
             if (player.id != joinerId) {
                 notificationService.sendGameFoundNotification(
                     player.id,
-                    GameFoundNotification(gameId = gameId, opponentName = joinerName)
+                    GameFoundNotification(gameId = gameId, opponentName = joinerName, lobbyId = lobby.id)
                 )
                 pushNotificationService.sendIfOffline(
                     player.id,
                     "Game Found!",
                     "Your match against $joinerName is ready",
-                    mapOf("type" to "GAME_FOUND", "gameId" to gameId)
+                    mapOf(
+                        "type" to "GAME_FOUND",
+                        "gameId" to gameId,
+                        "lobbyId" to lobby.id,
+                        "opponentName" to joinerName
+                    )
                 )
             }
         }
