@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../config/theme/app_colors.dart';
 import '../../../core/auth/auth_provider.dart';
+import '../../../shared/utils/validators.dart';
 import '../../../shared/widgets/cc_buttons.dart';
 import '../../../shared/widgets/cc_field.dart';
 import '../../../shared/widgets/loading_overlay.dart';
@@ -18,6 +19,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailController = TextEditingController();
   bool _isRegister = false;
   bool _autovalidate = false;
 
@@ -26,12 +28,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.initState();
     _usernameController.addListener(_clearAuthError);
     _passwordController.addListener(_clearAuthError);
+    _emailController.addListener(_clearAuthError);
   }
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _emailController.dispose();
     super.dispose();
   }
 
@@ -50,7 +54,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final password = _passwordController.text;
 
     if (_isRegister) {
-      ref.read(authProvider.notifier).register(username, password);
+      ref
+          .read(authProvider.notifier)
+          .register(username, password, email: _emailController.text.trim());
     } else {
       ref.read(authProvider.notifier).login(username, password);
     }
@@ -135,6 +141,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       validator: _validateUsername,
                     ),
                     const SizedBox(height: 16),
+                    if (_isRegister) ...[
+                      CcTextField(
+                        label: 'Email',
+                        hint: 'For recovering your account',
+                        controller: _emailController,
+                        validator: validateEmail,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     CcTextField(
                       label: 'Password',
                       controller: _passwordController,
@@ -143,6 +160,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
                     ),
+                    if (!_isRegister)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => context.push('/forgot-password'),
+                          child: Text(
+                            'Forgot password?',
+                            style: TextStyle(
+                              color: colors.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
                     if (auth.error != null) ...[
                       const SizedBox(height: 12),
                       Text(

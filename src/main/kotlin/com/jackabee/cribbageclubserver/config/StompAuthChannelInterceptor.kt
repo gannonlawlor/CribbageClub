@@ -15,10 +15,12 @@ import org.springframework.stereotype.Component
  * Intercepts STOMP CONNECT frames to validate the JWT token.
  * On successful validation, stores userId, username, and isGuest in the session
  * attributes so downstream message handlers can trust the identity.
+ * Later client frames are refused once that token has been revoked.
  */
 @Component
 class StompAuthChannelInterceptor(
-    private val jwtService: JwtService
+    private val jwtService: JwtService,
+    private val userAuthStateCache: UserAuthStateCache
 ) : ChannelInterceptor {
 
     private val logger = LoggerFactory.getLogger(StompAuthChannelInterceptor::class.java)
@@ -28,6 +30,7 @@ class StompAuthChannelInterceptor(
             ?: return message
 
         if (accessor.command != StompCommand.CONNECT) {
+            rejectIfRevoked(accessor)
             return message
         }
 
@@ -51,11 +54,18 @@ class StompAuthChannelInterceptor(
             throw IllegalArgumentException("Invalid JWT token claims")
         }
 
+        val tokenVersion = jwtService.getTokenVersionFromToken(token)
+        if (!userAuthStateCache.isCurrent(userId, tokenVersion)) {
+            logger.warn("WebSocket CONNECT rejected: revoked token for user {}", userId)
+            throw IllegalArgumentException("Invalid or expired JWT token")
+        }
+
         // Store identity in session attributes for downstream handlers
         val sessionAttributes = accessor.sessionAttributes ?: mutableMapOf()
         sessionAttributes["userId"] = userId
         sessionAttributes["username"] = username
         sessionAttributes["isGuest"] = isGuest
+        sessionAttributes[TOKEN_VERSION_ATTRIBUTE] = tokenVersion
         accessor.sessionAttributes = sessionAttributes
 
         // Set the authenticated user principal on the message
@@ -63,5 +73,19 @@ class StompAuthChannelInterceptor(
 
         logger.debug("WebSocket CONNECT authenticated for user {} ({})", username, userId)
         return message
+    }
+
+    /** A socket opened before a password reset must not keep acting for the account. */
+    private fun rejectIfRevoked(accessor: StompHeaderAccessor) {
+        if (accessor.command != StompCommand.SEND && accessor.command != StompCommand.SUBSCRIBE) return
+        val userId = accessor.sessionAttributes?.get("userId") as? String
+        val tokenVersion = accessor.sessionAttributes?.get(TOKEN_VERSION_ATTRIBUTE) as? Int
+        if (userId != null && tokenVersion != null) {
+            require(userAuthStateCache.isCurrent(userId, tokenVersion)) { "Invalid or expired JWT token" }
+        }
+    }
+
+    companion object {
+        private const val TOKEN_VERSION_ATTRIBUTE = "tokenVersion"
     }
 }

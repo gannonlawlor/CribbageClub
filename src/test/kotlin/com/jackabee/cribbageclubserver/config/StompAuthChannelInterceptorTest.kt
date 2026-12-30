@@ -3,6 +3,9 @@ package com.jackabee.cribbageclubserver.config
 import com.jackabee.cribbageclubserver.service.JwtService
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.mock
 import org.springframework.messaging.simp.stomp.StompCommand
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor
 import org.springframework.messaging.support.MessageBuilder
@@ -15,7 +18,11 @@ class StompAuthChannelInterceptorTest {
         secret = "test-secret-key-that-is-at-least-256-bits-long-for-hs256!!",
         expirationMs = 3600000
     )
-    private val interceptor = StompAuthChannelInterceptor(jwtService)
+    private var currentVersion = 0
+    private val authStates = mock<UserAuthStateCache> {
+        on { isCurrent(any(), any()) } doAnswer { it.getArgument<Int>(1) >= currentVersion }
+    }
+    private val interceptor = StompAuthChannelInterceptor(jwtService, authStates)
 
     private fun buildConnectMessage(authHeader: String?): org.springframework.messaging.Message<*> {
         val accessor = StompHeaderAccessor.create(StompCommand.CONNECT)
@@ -136,6 +143,32 @@ class StompAuthChannelInterceptorTest {
         val accessor = StompHeaderAccessor.wrap(result)
         assertEquals(true, accessor.sessionAttributes?.get("isGuest"))
         assertEquals("guest_123", accessor.sessionAttributes?.get("userId"))
+    }
+
+    @Test
+    fun `CONNECT with a revoked token is rejected`() {
+        val token = jwtService.generateToken("user123", "alice")
+        currentVersion = 1
+
+        assertThrows<IllegalArgumentException> {
+            interceptor.preSend(buildConnectMessage("Bearer $token"), FakeChannel())
+        }
+    }
+
+    @Test
+    fun `an open socket stops working when its token is revoked`() {
+        val connect = buildConnectMessage("Bearer ${jwtService.generateToken("user123", "alice")}")
+        val session = StompHeaderAccessor.wrap(interceptor.preSend(connect, FakeChannel())!!).sessionAttributes
+        val send = StompHeaderAccessor.create(StompCommand.SEND).apply {
+            sessionId = "test-session"
+            sessionAttributes = session
+            setLeaveMutable(true)
+        }
+        val message = MessageBuilder.createMessage(ByteArray(0), send.messageHeaders)
+        assertNotNull(interceptor.preSend(message, FakeChannel()))
+
+        currentVersion = 1
+        assertThrows<IllegalArgumentException> { interceptor.preSend(message, FakeChannel()) }
     }
 
     /**

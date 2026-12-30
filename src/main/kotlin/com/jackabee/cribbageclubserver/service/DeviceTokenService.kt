@@ -10,12 +10,17 @@ import java.util.UUID
 
 @Service
 class DeviceTokenService(
-    private val deviceTokenRepository: DeviceTokenRepository
+    private val deviceTokenRepository: DeviceTokenRepository,
+    private val accountGuard: ActiveAccountGuard
 ) {
     private val logger = LoggerFactory.getLogger(DeviceTokenService::class.java)
 
     @Transactional
     fun registerToken(userId: String, token: String, platform: String) {
+        accountGuard.whileActive(listOf(userId)) { saveToken(userId, token, platform) }
+    }
+
+    private fun saveToken(userId: String, token: String, platform: String) {
         val existing = deviceTokenRepository.findByToken(token)
         if (existing != null) {
             // Token already exists — update ownership if needed

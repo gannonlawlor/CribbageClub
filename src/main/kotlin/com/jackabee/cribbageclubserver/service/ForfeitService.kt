@@ -100,13 +100,16 @@ class ForfeitService(
             logger.warn("Achievement evaluation failed for forfeited game {}: {}", gameId, e.message)
         }
 
-        // Broadcast final state with timing info
+        // Broadcast the final state and stop the clocks only once it's saved: a
+        // caller's transaction can still roll back and leave the game running.
         val timing = turnTimerService.getTimingFields(gameId, entity)
-        webSocketService.broadcastGameStateUpdate(gameId, terminalState, timing)
+        runAfterCommit {
+            turnTimerService.clearGame(gameId)
+            webSocketService.broadcastGameStateUpdate(gameId, terminalState, timing)
+        }
 
-        // Clean up timer and drop GameService's live engine handle, which would
-        // otherwise keep serving the pre-forfeit state to REST callers.
-        turnTimerService.clearGame(gameId)
+        // Drop GameService's live engine handle, which would otherwise keep
+        // serving the pre-forfeit state to REST callers.
         eventPublisher.publishEvent(GameEndedEvent(gameId))
 
         logger.info(

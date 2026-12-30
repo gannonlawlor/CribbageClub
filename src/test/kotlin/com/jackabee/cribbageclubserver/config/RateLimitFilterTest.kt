@@ -1,6 +1,8 @@
 package com.jackabee.cribbageclubserver.config
 
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.mock.web.MockFilterChain
 import org.springframework.mock.web.MockHttpServletRequest
 import org.springframework.mock.web.MockHttpServletResponse
@@ -150,5 +152,42 @@ class RateLimitFilterTest {
         val response = MockHttpServletResponse()
         filter.doFilter(request, response, MockFilterChain())
         assertEquals(429, response.status)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "/api/auth/upgrade", "/api/auth/forgot-password", "/api/auth/reset-password",
+            "/api/auth/forgot-username", "/api/auth/verify-email", "/api/auth/resend-verification",
+            "/api/auth/email", "/api/auth/email/confirm", "/api/auth/%66orgot-password"
+        ]
+    )
+    fun `rate limits account recovery endpoints`(path: String) {
+        val filter = createFilter(maxRequests = 1)
+        val statuses = List(2) {
+            MockHttpServletResponse().also {
+                filter.doFilter(MockHttpServletRequest("POST", path), it, MockFilterChain())
+            }.status
+        }
+        assertEquals(listOf(200, 429), statuses)
+    }
+
+    @Test
+    fun `rate limits password attempts on account deletion`() {
+        val filter = createFilter(maxRequests = 1)
+        val statuses = List(2) {
+            MockHttpServletResponse().also {
+                filter.doFilter(MockHttpServletRequest("DELETE", "/api/auth/me"), it, MockFilterChain())
+            }.status
+        }
+        assertEquals(listOf(200, 429), statuses)
+    }
+
+    @Test
+    fun `does not rate limit the current user endpoint`() {
+        val filter = createFilter(maxRequests = 0)
+        val response = MockHttpServletResponse()
+        filter.doFilter(MockHttpServletRequest("GET", "/api/auth/me"), response, MockFilterChain())
+        assertEquals(200, response.status)
     }
 }

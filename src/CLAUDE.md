@@ -65,10 +65,14 @@ src/main/kotlin/com/jackabee/cribbageclubserver/
 - **Action authorization**: `action.playerId` must equal the authenticated caller on both REST (`GameController`) and WebSocket (`GameWebSocketController`) — a participant must not act (or forfeit) as their opponent.
 - **Rust via JNA**: `RustEngineAdapter` bridges to native `libcribbage_engine` for game simulation, AI, and analysis. Built by Gradle's `cargoReleaseBuild` task.
 - **Auth**: JWT (jjwt 0.13), 90-day expiry, `JwtAuthenticationFilter` on REST, `StompAuthChannelInterceptor` on WebSocket. Guest accounts supported.
-- **Rate limiting**: Sliding-window `RateLimitFilter` on `/api/auth/*` (10 req/60s).
+- **Token revocation**: JWTs carry the account's `token_version` (`tv` claim; missing means 0). `UserAuthStateCache` (60s TTL) checks it on every REST request and on STOMP CONNECT/SEND/SUBSCRIBE. To revoke a user's tokens, bump `UserEntity.tokenVersion` and call `UserAuthStateCache.invalidate(userId)` in the same transaction. A refused token gets 401 (clients sign out); no token gets 403.
+- **Account recovery**: `AccountRecoveryService` issues hashed 6-digit codes (30 min reset / 24 h verify, 5 attempts, 60s cooldown, 10 per day per type). Public endpoints must never reveal whether an email has an account. Only verified addresses are unique.
+- **Account deletion**: `AccountDeletionService` (`DELETE /api/auth/me`) strips the `users` row and sets `deleted_at` instead of deleting it, since games refer to it by id. It removes rows that belong only to the account, and renames it to "Deleted Player" in games against others, including `state_json`. When you add a table, column or stored JSON that holds a user's id or name, handle it there (`AccountDataRepository` lists the tables). Wrap new writes that name or contact a user in `ActiveAccountGuard.whileActive`, so a request in flight can't put data back.
+- **Email**: plain SMTP through `EmailConfig`/`EmailService`, off when `SMTP_HOST` is unset. Then sign-up works without an email and recovery endpoints answer 503. When it is on, sign-up requires an email.
+- **Rate limiting**: Sliding-window `RateLimitFilter` (10 req/60s per IP) on the `/api/auth/*` paths in its `LIMITED_PATHS` set, plus `DELETE /api/auth/me`. Add any new endpoint that checks a secret or sends email.
 - **GameStateFilter**: Hides opponent hands, deck, and crib per player. Applied in all controllers before returning state.
 - **Optimistic locking**: `@Version` on all mutable entities.
-- **Flyway**: 13 migrations (V1–V13). `ddl-auto=validate` in production.
+- **Flyway**: 16 migrations (V1–V16). `ddl-auto=validate` in production.
 - **Turn timers & forfeit**: Named time controls (BLITZ/RAPID/CASUAL/UNLIMITED) chosen per lobby and frozen onto the game at creation (V11), so config changes never alter a live game. `TurnTimerService` runs a **per-player** clock — `DISCARDING_TO_CRIB` lets both players act concurrently, so a single shared clock charged the wrong player. `TimeoutCheckService` sweeps every 5s; `ForfeitService` handles timeouts and resignations and publishes `GameEndedEvent` so `GameService` drops its cached engine handle.
 - **Push notifications**: FCM HTTP v1 via `PushNotificationService`; `FcmConfig` holds credentials (no-op when unconfigured). Sent only when `WebSocketSessionRegistry.isUserOnline()` is false. Events: friend request, challenge received, game found. Device tokens registered via `/api/device-tokens`.
 - **Bot fallback matchmaking**: after `cribbage.bots.wait-seconds` (default 60s) with no human match, `BotMatchmakingService` joins a human-looking pool bot (16 seeded users with `is_bot`, UUID ids, real `player_stats`) into the quick-match lobby via the normal `joinLobbyById` path. `BotMoveService` then plays the bot with jittered per-stage delays (capped at half the turn limit in timed games) by calling `GameService.advanceBotGame` — one engine step per call. Bot games keep `isAIGame = false` so timers, Glicko-2 rating, and the timeout sweep treat the bot like a human; the hard invariant is that a bot id must never land in `CachedGame.aiPlayerId`, which is the legacy synchronous instant-move path. Bots are excluded from the leaderboard, friend search, and friend requests, but their profiles stay public.
@@ -91,6 +95,8 @@ src/main/kotlin/com/jackabee/cribbageclubserver/
 | V12 | player_achievements, achievement_progress | Achievements (unlocks + fresh-start counters) |
 | V13 | (alters users, games, lobbies) | Bot fallback matchmaking (is_bot flag, bot game columns, quick-match discriminator, 16 seeded bot personas) |
 | V14 | (alters games) | Per-game rating outcomes (each player's post-game rating + delta, frozen at game end for history) |
+| V15 | account_tokens (alters users) | Account recovery (email, verified-at, token_version; hashed one-time codes) |
+| V16 | (alters users) | Account deletion (deleted_at) |
 
 ## Serialization
 
@@ -103,6 +109,7 @@ src/main/kotlin/com/jackabee/cribbageclubserver/
 ## Configuration
 
 - `application.properties`: DB, JWT secret, CORS origins, rate limits — database password and JWT secret are required environment variables, including locally
+- Email (all optional): `SMTP_HOST`, `SMTP_PORT` (587; 465 for implicit TLS), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`. For local development, `EMAIL_LOG_MESSAGES=true` logs messages and codes instead of sending them (ignored in the prod profile)
 - `application-prod.properties`: Strict — requires env vars, no defaults
 - `application-alpha.properties`: Flyway-managed schema, Hibernate ddl-auto=none
 - Docker: Multi-stage Dockerfile, non-root user, health check via actuator

@@ -17,6 +17,8 @@ class CcTextField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final TextCapitalization textCapitalization;
   final bool autofocus;
+  final TextInputType? keyboardType;
+  final Iterable<String>? autofillHints;
 
   const CcTextField({
     super.key,
@@ -29,6 +31,8 @@ class CcTextField extends StatelessWidget {
     this.onSubmitted,
     this.textCapitalization = TextCapitalization.none,
     this.autofocus = false,
+    this.keyboardType,
+    this.autofillHints,
   });
 
   static InputDecoration decoration(AppColors colors, String hint) {
@@ -83,6 +87,8 @@ class CcTextField extends StatelessWidget {
           validator: validator,
           obscureText: obscureText,
           autofocus: autofocus,
+          keyboardType: keyboardType,
+          autofillHints: autofillHints,
           textInputAction: textInputAction,
           textCapitalization: textCapitalization,
           onFieldSubmitted: onSubmitted,

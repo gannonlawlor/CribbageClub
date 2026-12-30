@@ -83,6 +83,18 @@ class PushNotificationService {
     }
   }
 
+  /// Stops this device receiving pushes for a deleted account. The server has
+  /// already dropped the token, so there is nothing to unregister there.
+  Future<void> forgetDevice() async {
+    _currentToken = null;
+    if (!isFirebaseAvailable) return;
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (e) {
+      debugPrint('[Push] Failed to delete device token: $e');
+    }
+  }
+
   void _handleNotificationTap(RemoteMessage message) {
     final data = message.data;
     final type = data['type'];

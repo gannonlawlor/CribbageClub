@@ -215,4 +215,19 @@ class AuthControllerTest {
                 .content(objectMapper.writeValueAsString(loginReq))
         ).andExpect(status().isBadRequest)
     }
+
+    @Test
+    fun `should answer 503 for recovery when email is not configured`() {
+        for (path in listOf("/api/auth/forgot-password", "/api/auth/forgot-username")) {
+            mockMvc.perform(
+                post(path).contentType(MediaType.APPLICATION_JSON).content("""{"email":"a@example.com"}""")
+            ).andExpect(status().isServiceUnavailable)
+        }
+    }
+
+    @Test
+    fun `should answer 401 for a token that is not valid`() {
+        mockMvc.perform(get("/api/games").header("Authorization", "Bearer bad.token.here"))
+            .andExpect(status().isUnauthorized)
+    }
 }

@@ -17,6 +17,7 @@ class AppConstants {
   static const String userIdKey = 'user_id';
   static const String usernameKey = 'username';
   static const String isGuestKey = 'is_guest';
+  static const String emailPromptDismissedAtKey = 'email_prompt_dismissed_at';
   static const String soundEnabledKey = 'sound_enabled';
   static const String hapticsEnabledKey = 'haptics_enabled';
   static const String themeModeKey = 'theme_mode';

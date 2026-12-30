@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../api/api_error.dart';
 import '../api/rest_client.dart';
 import 'auth_service.dart';
 
@@ -90,7 +91,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         username: response.username,
       );
     } on DioException catch (e) {
-      final message = _extractError(e);
+      final message = apiErrorMessage(e);
       state = state.copyWith(isLoading: false, error: message);
     }
   }
@@ -98,6 +99,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> register(
     String username,
     String password, {
+    required String email,
     String? displayName,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
@@ -105,6 +107,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _restClient.register(
         username,
         password,
+        email: email,
         displayName: displayName,
       );
       await _authService.saveAuth(
@@ -118,7 +121,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         username: response.username,
       );
     } on DioException catch (e) {
-      final message = _extractError(e);
+      final message = apiErrorMessage(e);
       state = state.copyWith(isLoading: false, error: message);
     }
   }
@@ -140,7 +143,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         isGuest: true,
       );
     } on DioException catch (e) {
-      final message = _extractError(e);
+      final message = apiErrorMessage(e);
       state = state.copyWith(isLoading: false, error: message);
     }
   }
@@ -148,6 +151,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> upgradeGuest(
     String username,
     String password, {
+    required String email,
     String? displayName,
   }) async {
     state = state.copyWith(isLoading: true, error: null);
@@ -155,6 +159,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await _restClient.upgradeGuest(
         username,
         password,
+        email: email,
         displayName: displayName,
       );
       await _authService.saveAuth(
@@ -170,9 +175,29 @@ class AuthNotifier extends StateNotifier<AuthState> {
         isGuest: false,
       );
     } on DioException catch (e) {
-      final message = _extractError(e);
+      final message = apiErrorMessage(e);
       state = state.copyWith(isLoading: false, error: message);
     }
+  }
+
+  /// Sets a new password with an emailed code and signs in. Throws on failure
+  /// without touching [state], so the recovery screen keeps its input.
+  Future<void> resetPassword({
+    required String email,
+    required String code,
+    required String newPassword,
+  }) async {
+    final response = await _restClient.resetPassword(email, code, newPassword);
+    await _authService.saveAuth(
+      token: response.token,
+      userId: response.userId,
+      username: response.username,
+    );
+    state = AuthState(
+      isLoggedIn: true,
+      userId: response.userId,
+      username: response.username,
+    );
   }
 
   void clearError() {
@@ -182,14 +207,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     await _authService.clearAuth();
     state = const AuthState();
-  }
-
-  String _extractError(DioException e) {
-    final data = e.response?.data;
-    if (data is Map<String, dynamic>) {
-      return (data['message'] ?? data['error'] ?? 'Request failed').toString();
-    }
-    return e.message ?? 'Request failed';
   }
 }
 

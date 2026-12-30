@@ -10,4 +10,5 @@ interface LobbyRepository : JpaRepository<LobbyEntity, String> {
     fun findByStatusAndIsPrivateFalseAndChallengedUserIdIsNull(status: String): List<LobbyEntity>
     fun findByInviteCode(inviteCode: String): LobbyEntity?
     fun findByChallengedUserIdAndStatus(challengedUserId: String, status: String): List<LobbyEntity>
+    fun findByPlayersJsonContaining(text: String): List<LobbyEntity>
 }

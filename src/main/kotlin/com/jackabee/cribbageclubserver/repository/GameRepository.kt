@@ -9,6 +9,9 @@ import org.springframework.stereotype.Repository
 interface GameRepository : JpaRepository<GameEntity, String> {
     fun findByWinnerIdIsNull(): List<GameEntity>
 
+    @Query("SELECT g FROM GameEntity g WHERE g.player1Id = :playerId OR g.player2Id = :playerId")
+    fun findAllByPlayer(playerId: String): List<GameEntity>
+
     @Query("SELECT g FROM GameEntity g WHERE (g.player1Id = :playerId OR g.player2Id = :playerId) AND g.winnerId IS NULL")
     fun findActiveGamesByPlayer(playerId: String): List<GameEntity>
 

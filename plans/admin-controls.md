@@ -1,5 +1,14 @@
 # Admin User Management + Account Deletion
 
+> **Status:** Phase 5 (user-initiated deletion) and the `AccountDeletionService` part of
+> Phase 4 are built. `V16__account_deletion.sql` adds only `users.deleted_at`, so the
+> role, ban and audit columns below need the next free version when this is picked up.
+> V17 is reserved by plans/notification-center.md; whichever lands first takes it.
+> There is no `admin_actions` table yet, so self-deletion is recorded only by `deleted_at`.
+> Deletion also removes stats, achievements and puzzle solves, removes games against the
+> engine, and renames the player inside `games`, which the plan had left alone. An admin
+> delete can reuse it, but needs an entry point that skips the password check.
+
 ## Context
 
 There is no admin or moderation surface: no roles, no ban flag, no user list, and — an App
@@ -12,9 +21,8 @@ React web app (admin-only routes). Role model chosen: `role VARCHAR` (`USER`/`AD
 rather than `is_admin boolean` — leaves room for `MODERATOR` without another migration.
 
 **Verified codebase facts that shape the design:**
-- Latest migration is **V14** (`V14__game_rating_history.sql`); **V15 is reserved by the
-  account-recovery plan — this feature uses V16** (single migration; the audit
-  table fits in V16, no V17 needed).
+- Latest migration is **V16** (`V16__account_deletion.sql`); this feature takes the next
+  free version (see Status), as a single migration including the audit table.
 - `SecurityConfig` filterChain: permitAll list, then `/api/**` authenticated, then
   `anyRequest().permitAll()`. **No `@EnableMethodSecurity`, no roles anywhere**;
   `JwtAuthenticationFilter` and `StompAuthChannelInterceptor` set `authorities = emptyList()`.
@@ -42,9 +50,9 @@ tokenVersion bumps (60 s cache TTL still enforces bans), and defer the admin
 reset-password endpoint. Both plans grow `JwtService.generateToken` — final signature:
 `generateToken(userId, username, isGuest = false, tokenVersion = 0, role = "USER")`.
 
-## Phase 1 — Migration V16 + entities
+## Phase 1 — Migration + entities
 
-### `src/main/resources/db/migration/V16__admin_and_moderation.sql`
+### `src/main/resources/db/migration/V<next>__admin_and_moderation.sql`
 
 (match V1's timestamp type)
 
@@ -53,7 +61,7 @@ ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER';
 ALTER TABLE users ADD COLUMN banned_at TIMESTAMP;
 ALTER TABLE users ADD COLUMN ban_reason VARCHAR(500);
 ALTER TABLE users ADD COLUMN banned_until TIMESTAMP;   -- null = permanent; supports temp bans now, cheap
-ALTER TABLE users ADD COLUMN deleted_at TIMESTAMP;     -- anonymized accounts
+-- users.deleted_at already exists (V16)
 
 CREATE TABLE admin_actions (
     id VARCHAR(255) PRIMARY KEY,

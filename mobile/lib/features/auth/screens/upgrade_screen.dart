@@ -8,6 +8,7 @@ import '../../../shared/widgets/cc_field.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../../shared/widgets/cc_swipe_back.dart';
 import '../../../shared/utils/navigation.dart';
+import '../../../shared/utils/validators.dart';
 
 /// Guest → full account. Mirrors the login screen's layout so the two auth
 /// forms read as one flow; the copy is the design language's guest upsell
@@ -23,6 +24,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailController = TextEditingController();
   final _displayNameController = TextEditingController();
   bool _autovalidate = false;
 
@@ -31,12 +33,14 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
     super.initState();
     _usernameController.addListener(_clearAuthError);
     _passwordController.addListener(_clearAuthError);
+    _emailController.addListener(_clearAuthError);
   }
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _emailController.dispose();
     _displayNameController.dispose();
     super.dispose();
   }
@@ -61,6 +65,7 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
         .upgradeGuest(
           username,
           password,
+          email: _emailController.text.trim(),
           displayName: displayName.isEmpty ? null : displayName,
         );
   }
@@ -172,6 +177,15 @@ class _UpgradeScreenState extends ConsumerState<UpgradeScreen> {
                               label: 'Username',
                               controller: _usernameController,
                               validator: _validateUsername,
+                            ),
+                            const SizedBox(height: 16),
+                            CcTextField(
+                              label: 'Email',
+                              hint: 'For recovering your account',
+                              controller: _emailController,
+                              validator: validateEmail,
+                              keyboardType: TextInputType.emailAddress,
+                              autofillHints: const [AutofillHints.email],
                             ),
                             const SizedBox(height: 16),
                             CcTextField(

@@ -70,6 +70,7 @@ class GameService(
     @Autowired(required = false) private val achievementService: AchievementService? = null,
     @Autowired(required = false) private val userRepository: UserRepository? = null,
     @Autowired(required = false) private val eventPublisher: ApplicationEventPublisher? = null,
+    @Autowired(required = false) private val accountGuard: ActiveAccountGuard? = null,
 ) {
     private val logger = LoggerFactory.getLogger(GameService::class.java)
 
@@ -604,7 +605,7 @@ class GameService(
                     timeControl = TimeControl.UNLIMITED.name,
                     turnTimeLimitMs = 0,
                 )
-                repo.save(entity)
+                saveNewGame(repo, entity)
 
                 // Record stats for the human player
                 val winner = remapped.players.maxByOrNull { it.score }
@@ -816,8 +817,17 @@ class GameService(
         turnTimerService?.initializeGame(entity, timeControl)
             ?: run { entity.timeControl = timeControl.name }
 
-        repo.save(entity)
+        saveNewGame(repo, entity)
         return entity
+    }
+
+    /** New rows carry player names, so they must not appear after an account is deleted. */
+    private fun saveNewGame(repo: GameRepository, entity: GameEntity) {
+        if (accountGuard == null) {
+            repo.save(entity)
+        } else {
+            accountGuard.whileActive(listOf(entity.player1Id, entity.player2Id)) { repo.save(entity) }
+        }
     }
 
     /**

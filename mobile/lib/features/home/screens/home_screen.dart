@@ -20,6 +20,7 @@ import '../../../core/services/local_game_history_provider.dart';
 import '../../../core/services/local_game_history_service.dart';
 import '../../game/state/game_providers.dart';
 import '../../game/widgets/card_widget.dart';
+import '../widgets/email_prompt_banner.dart';
 
 final _isCreatingGameProvider = StateProvider<bool>((ref) => false);
 
@@ -60,6 +61,8 @@ class _BotDifficultyNotifier extends StateNotifier<String> {
 // Active games provider — fetches from /api/games/me (only when logged in).
 // Kept alive so returning to the Play tab doesn't re-load and shift layout.
 final _activeGamesProvider = FutureProvider<List<GameState>>((ref) async {
+  // Refetch when the account changes, or the next one sees these games.
+  ref.watch(authProvider.select((a) => a.userId));
   final auth = ref.read(authProvider);
   if (!auth.isLoggedIn) return [];
   final restClient = ref.read(restClientProvider);
@@ -96,6 +99,11 @@ class HomeScreen extends ConsumerWidget {
                           spacing: 12,
                           children: [
                             if (auth.isLoggedIn && auth.isGuest) _GuestBanner(),
+                            if (ref
+                                    .watch(showEmailPromptProvider)
+                                    .valueOrNull ??
+                                false)
+                              const EmailPromptBanner(),
 
                             // In-progress games resume straight from the top.
                             AnimatedSize(

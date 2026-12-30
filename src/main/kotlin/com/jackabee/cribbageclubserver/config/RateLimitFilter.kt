@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import org.springframework.web.util.UrlPathHelper
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -23,6 +24,26 @@ class RateLimitFilter(
 
     private val log = LoggerFactory.getLogger(RateLimitFilter::class.java)
 
+    companion object {
+        /** Every endpoint that checks a password or code, creates an account or sends email. */
+        private val LIMITED_PATHS = setOf(
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/auth/guest",
+            "/api/auth/upgrade",
+            "/api/auth/forgot-password",
+            "/api/auth/reset-password",
+            "/api/auth/forgot-username",
+            "/api/auth/verify-email",
+            "/api/auth/resend-verification",
+            "/api/auth/email",
+            "/api/auth/email/confirm"
+        )
+
+        /** Limited only for DELETE, which checks a password; clients read it freely. */
+        private const val ACCOUNT_PATH = "/api/auth/me"
+    }
+
     data class WindowCounter(
         val count: AtomicInteger = AtomicInteger(0),
         @Volatile var windowStart: Long = System.currentTimeMillis()
@@ -31,8 +52,9 @@ class RateLimitFilter(
     private val counters = ConcurrentHashMap<String, WindowCounter>()
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
-        val path = request.requestURI
-        return !(path == "/api/auth/login" || path == "/api/auth/register" || path == "/api/auth/guest")
+        // Decoded the way Spring MVC routes it, so "/api/auth/%6cogin" is limited too.
+        val path = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
+        return path !in LIMITED_PATHS && !(path == ACCOUNT_PATH && request.method == "DELETE")
     }
 
     override fun doFilterInternal(

@@ -34,13 +34,15 @@ data class UserSearchResult(
 )
 
 @Service
+@Suppress("LongParameterList") // Injected collaborators.
 class FriendService(
     private val friendshipRepository: FriendshipRepository,
     private val userRepository: UserRepository,
     private val sessionRegistry: WebSocketSessionRegistry,
     private val notificationService: NotificationWebSocketService,
     private val pushNotificationService: PushNotificationService,
-    private val achievementService: AchievementService
+    private val achievementService: AchievementService,
+    private val accountGuard: ActiveAccountGuard
 ) {
     private val logger = LoggerFactory.getLogger(FriendService::class.java)
 
@@ -73,7 +75,7 @@ class FriendService(
         require(!addressee.isGuest) { "Cannot send friend request to a guest user" }
         // Bots are search-excluded, but the exact-username path lands here directly.
         // With friendship closed, challenges are closed too (they require friendship).
-        require(!addressee.isBot) { "User not found: $addresseeUsername" }
+        require(!addressee.isBot && addressee.deletedAt == null) { "User not found: $addresseeUsername" }
 
         val existing = friendshipRepository.findBetween(requesterId, addressee.id!!)
         require(existing == null) { "A friendship or request already exists with this user" }
@@ -90,7 +92,7 @@ class FriendService(
             createdAt = Instant.now(),
             updatedAt = Instant.now()
         )
-        friendshipRepository.save(entity)
+        accountGuard.whileActive(listOf(requesterId, addressee.id!!)) { friendshipRepository.save(entity) }
         logger.info("Friend request sent from {} to {}", requesterId, addressee.id)
 
         // Send WebSocket notification to addressee

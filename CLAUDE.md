@@ -114,6 +114,7 @@ Run only the checks for the directories that changed. They can run in parallel.
 | POST | `/api/auth/register` | Register with username/password |
 | POST | `/api/auth/login` | Login |
 | POST | `/api/auth/upgrade` | Upgrade guest to full account |
+| DELETE | `/api/auth/me` | Permanently delete the account (password required unless guest) |
 | GET | `/api/games/me` | My active games |
 | GET | `/api/games/me/history` | My completed games |
 | POST | `/api/games/ai` | Create AI game (difficulty: basic/medium/hard) |
