@@ -107,6 +107,42 @@ void main() {
     expect(received.single, {'type': 'ANYTHING', 'n': 1});
   });
 
+  test(
+    'every subscriber gets each notification over one subscription',
+    () async {
+      final first = <Map<String, dynamic>>[];
+      final second = <Map<String, dynamic>>[];
+      client.subscribeToNotifications(onNotification: first.add);
+      await client.connectIfNeeded();
+      await _until(() => server.count('SUBSCRIBE') == 1);
+      client.subscribeToNotifications(onNotification: second.add);
+
+      server.push('/user/queue/notifications', {'type': 'A'});
+      await _until(() => second.isNotEmpty);
+      expect(first, [
+        {'type': 'A'},
+      ]);
+      expect(second, first);
+      expect(server.count('SUBSCRIBE'), 1);
+    },
+  );
+
+  test('status listeners are independent and survive a reset', () async {
+    final kept = <ConnectionStatus>[];
+    final removed = <ConnectionStatus>[];
+    client.addStatusListener(kept.add);
+    client.addStatusListener(removed.add);
+    await client.connectIfNeeded();
+    await _until(() => client.status == ConnectionStatus.connected);
+    expect(kept, [ConnectionStatus.connecting, ConnectionStatus.connected]);
+    expect(removed, kept);
+
+    client.removeStatusListener(removed.add);
+    client.reset();
+    expect(kept.last, ConnectionStatus.disconnected);
+    expect(removed, hasLength(2));
+  });
+
   test('disconnect closes the socket and stays closed', () async {
     await client.connectIfNeeded();
     await _until(() => client.isConnected);

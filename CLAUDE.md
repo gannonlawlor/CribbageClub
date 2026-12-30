@@ -129,6 +129,9 @@ Run only the checks for the directories that changed. They can run in parallel.
 | GET/POST | `/api/friends/**` | Friends: search, requests, accept/decline |
 | POST | `/api/challenges` (+ accept/decline/cancel) | Direct friend challenges |
 | GET | `/api/profiles/{userId}` | Public profile (+ `/head-to-head`) |
+| GET | `/api/notifications` | Notification feed (`limit`, `before` + `beforeId` cursor) |
+| GET | `/api/notifications/unread-count` | Unread notifications |
+| POST | `/api/notifications/{id}/read`, `/api/notifications/read-all` | Mark notifications read |
 | POST | `/api/device-tokens` | Register push notification token |
 | GET | `/api/stats/leaderboard` | Top 10 players |
 | GET | `/api/puzzles/daily` | Daily puzzle (5-puzzle challenge) |

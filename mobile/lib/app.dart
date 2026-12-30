@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/routes.dart';
 import 'config/theme/theme_provider.dart';
 import 'core/providers/app_lifecycle_provider.dart';
+import 'core/providers/notifications_provider.dart';
 import 'core/providers/push_notification_provider.dart';
 import 'core/services/auth_game_sync_provider.dart';
 import 'core/services/connectivity_sync_provider.dart';
@@ -12,7 +13,7 @@ import 'features/game/state/game_providers.dart';
 import 'features/lobby/state/matchmaking_provider.dart';
 import 'features/lobby/widgets/matchmaking_overlay.dart';
 import 'shared/utils/responsive.dart';
-import 'shared/widgets/achievement_banner.dart';
+import 'shared/widgets/notification_banner.dart';
 
 class App extends ConsumerStatefulWidget {
   const App({super.key});
@@ -29,6 +30,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(localNotificationServiceProvider).initialize();
       ref.read(matchmakingProvider.notifier).restore();
+      ref.read(notificationsProvider.notifier).start();
     });
   }
 
@@ -84,13 +86,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
         _enforceOrientationPolicy(context);
-        // Matchmaking and achievement banners overlay the whole app, above
+        // Matchmaking and notification banners overlay the whole app, above
         // navigation.
         return Stack(
           children: [
             child ?? const SizedBox.shrink(),
             const MatchmakingOverlayHost(),
-            const AchievementBannerHost(),
+            const NotificationBannerHost(),
           ],
         );
       },

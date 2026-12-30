@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/theme/app_colors.dart';
+import '../../core/providers/notifications_provider.dart';
+import 'unread_dot.dart';
 
 enum CcTab { play, profile, settings }
 
 /// 3-tab bottom navigation (design comp 3a): Play · Profile · Settings.
-class CcBottomNav extends StatelessWidget {
+class CcBottomNav extends ConsumerWidget {
   final CcTab active;
 
   const CcBottomNav({super.key, required this.active});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
+    final hasUnread = ref.watch(unreadNotificationCountProvider) > 0;
     return Container(
       decoration: BoxDecoration(
         color: colors.surfaceChrome,
@@ -36,6 +40,7 @@ class CcBottomNav extends StatelessWidget {
                 icon: Icons.person_outline,
                 label: 'Profile',
                 active: active == CcTab.profile,
+                showDot: hasUnread,
                 onTap: () {
                   if (active != CcTab.profile) context.go('/me');
                 },
@@ -60,12 +65,14 @@ class _NavItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final bool active;
+  final bool showDot;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
     required this.label,
     required this.active,
+    this.showDot = false,
     required this.onTap,
   });
 
@@ -80,7 +87,10 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 22, color: color),
+            UnreadDot(
+              show: showDot,
+              child: Icon(icon, size: 22, color: color),
+            ),
             const SizedBox(height: 2),
             Text(
               label,

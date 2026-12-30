@@ -131,16 +131,12 @@ class GameNotifier extends StateNotifier<GameNotifierState> {
   }
 
   void _connectWebSocket() {
-    // Listen to connection status changes
-    _wsClient.onStatusChange = (status) {
-      state = state.copyWith(connectionStatus: status);
-      if (status == ConnectionStatus.connected) {
-        // Re-fetch game state after reconnect to ensure consistency
-        _loadGameState();
-      }
-    };
+    _wsClient.addStatusListener(_onConnectionStatus);
 
-    if (_wsClient.isConnected) {
+    // The state was loaded a moment ago, so if the socket is already up, only
+    // later connections need to fetch it again.
+    var isFresh = _wsClient.isConnected;
+    if (isFresh) {
       state = state.copyWith(connectionStatus: ConnectionStatus.connected);
     }
 
@@ -148,13 +144,21 @@ class GameNotifier extends StateNotifier<GameNotifierState> {
     // this game has to be the one that rejoins after a reconnect.
 
     _wsClient.connect(
+      // Only the game opened last is called back, so games left earlier don't
+      // all refetch on every reconnect.
       onConnect: () {
+        if (!isFresh) _loadGameState();
+        isFresh = false;
         _subscribeToGame();
       },
       onError: (frame) {
         state = state.copyWith(error: 'WebSocket error: ${frame.body}');
       },
     );
+  }
+
+  void _onConnectionStatus(ConnectionStatus status) {
+    state = state.copyWith(connectionStatus: status);
   }
 
   void _applyWsMessage(GameStateUpdateMessage msg) {
@@ -354,7 +358,7 @@ class GameNotifier extends StateNotifier<GameNotifierState> {
 
   @override
   void dispose() {
-    _wsClient.onStatusChange = null;
+    _wsClient.removeStatusListener(_onConnectionStatus);
     _wsClient.leaveGame(gameId);
     _wsClient.unsubscribeFromGame(gameId);
     animationController.dispose();

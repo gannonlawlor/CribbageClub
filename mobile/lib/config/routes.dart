@@ -14,6 +14,7 @@ import '../features/daily_puzzle/screens/daily_puzzle_screen.dart';
 import '../features/daily_puzzle/screens/practice_puzzle_screen.dart';
 import '../features/lobby/screens/lobby_browser_screen.dart';
 import '../features/lobby/screens/lobby_waiting_screen.dart';
+import '../features/notifications/screens/notifications_screen.dart';
 import '../features/profile/screens/my_profile_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
 import '../features/replay/screens/replay_screen.dart';
@@ -81,6 +82,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/friends',
         pageBuilder: (context, state) =>
             const MaterialPage(child: FriendsScreen()),
+      ),
+      GoRoute(
+        path: '/notifications',
+        pageBuilder: (context, state) =>
+            const MaterialPage(child: NotificationsScreen()),
       ),
       GoRoute(
         path: '/lobbies',

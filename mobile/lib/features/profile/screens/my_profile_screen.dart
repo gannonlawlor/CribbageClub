@@ -5,6 +5,7 @@ import '../../../config/theme/app_colors.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/models/profile_response.dart';
 import '../../../core/providers/notification_provider.dart';
+import '../../../core/providers/notifications_provider.dart';
 import '../../../core/services/achievement_service.dart';
 import '../../../core/services/local_game_history_provider.dart';
 import '../../../shared/widgets/cc_bottom_nav.dart';
@@ -207,7 +208,16 @@ class MyProfileScreen extends ConsumerWidget {
                 ],
                 const SizedBox(height: 14),
 
-                // Friends / leaderboard rows
+                // Notifications / friends / leaderboard rows
+                if (auth.isLoggedIn) ...[
+                  _LinkRow(
+                    icon: Icons.notifications_none,
+                    label: 'Notifications',
+                    badge: ref.watch(unreadNotificationCountProvider),
+                    onTap: () => context.push('/notifications'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _LinkRow(
                   icon: Icons.people_outline,
                   label: 'Friends',
