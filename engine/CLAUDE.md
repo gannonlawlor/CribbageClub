@@ -60,6 +60,8 @@ Test fixtures at `engine/tests/fixtures/game_scenarios.json`.
 
 ### Game Engine (`game_engine.rs`)
 - Full cribbage rules: dealing, discarding, cutting, pegging (to 31), counting, dealer rotation
+- Every count ends in exactly one of 2 for 31, 1 for a Go (both players pass, scored by whoever laid the last card) or 1 for the last card of the hand (part of its `CardPlayed` event; not paid when that card makes 31)
+- After a 31 both players still pass with a `Go` worth 0, so clients can show the 31 and stored games resume; a `Go` with a playable card is an error
 - Stage-based state machine with validation
 - History tracking of all game events
 - `Game::new()`, `Game::apply_action()`, `Game::restore(state)`

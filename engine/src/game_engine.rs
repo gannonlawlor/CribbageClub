@@ -275,13 +275,10 @@ impl GameEngine {
         self.state.players[player_index].hand.remove(card_pos);
         self.state.played_cards.push(card);
 
-        // Calculate pegging score
-        let score_earned = calculate_pegging_score(&self.state.played_cards, new_count);
+        let hand_over = self.state.players.iter().all(|p| p.hand.is_empty());
+        let (score_earned, scoring_reason) =
+            score_pegging_play(&self.state.played_cards, new_count, hand_over);
         self.state.players[player_index].score += score_earned;
-
-        // Build scoring reason
-        let scoring_reason =
-            build_scoring_reason(&self.state.played_cards, new_count, score_earned);
 
         // Move to next player
         let next_player_index = (player_index + 1) % self.state.players.len();
@@ -301,8 +298,7 @@ impl GameEngine {
             return Ok(());
         }
 
-        // Check if pegging round is over (all hands empty)
-        if self.state.players.iter().all(|p| p.hand.is_empty()) {
+        if hand_over {
             self.add_event(GameHistoryEvent::PeggingEnded);
             self.transition_to_hand_counting();
         }
@@ -310,6 +306,10 @@ impl GameEngine {
         Ok(())
     }
 
+    /// A count ends when both players say Go in a row. The second Go comes from
+    /// whoever laid the last card and scores 1 for them. After a 31 the players
+    /// still pass twice, but the 31 has already scored its 2, so neither Go
+    /// scores. Clients rely on those two steps to show the 31 on the table.
     fn announce_go(&mut self, player_id: &str) -> Result<(), EngineError> {
         if self.state.stage != GameStage::Pegging {
             return Err(EngineError::WrongStage {
@@ -323,9 +323,20 @@ impl GameEngine {
         let next_player_index = (player_index + 1) % self.state.players.len();
         let next_player_id = self.state.players[next_player_index].id.clone();
 
+        let current_count = self.state.pegging_count;
+        if self.state.players[player_index]
+            .hand
+            .iter()
+            .any(|c| current_count + c.pegging_value() as i32 <= 31)
+        {
+            return Err(EngineError::GoWithPlayableCard { current_count });
+        }
+
         if self.state.last_play_was_go {
-            // Second consecutive Go: award 1 point and reset
-            self.state.players[player_index].score += 1;
+            // Stored games can hold a Go said on an empty count, which earlier
+            // versions allowed. Nobody laid a card, so nobody scores.
+            let points = i32::from(current_count != 31 && !self.state.played_cards.is_empty());
+            self.state.players[player_index].score += points;
             self.state.pegging_count = 0;
             self.state.played_cards.clear();
             self.state.current_player_id = Some(next_player_id);
@@ -333,7 +344,7 @@ impl GameEngine {
 
             self.add_event(GameHistoryEvent::GoAnnounced {
                 player_id: player_id.to_string(),
-                points_scored: 1,
+                points_scored: points,
             });
 
             if self.check_win(player_id) {
@@ -576,12 +587,17 @@ impl GameEngine {
 
 // ── Free functions for pegging scoring ─────────────────────────────────
 
-fn calculate_pegging_score(played_cards: &[Card], count: i32) -> i32 {
-    let mut score = 0;
+/// Points for the newest of `played_cards`, with a reason naming each part of
+/// the score ("Fifteen, pair"). `hand_over` is true when no cards are left to
+/// play, which earns 1 for the last card unless it made 31.
+fn score_pegging_play(played_cards: &[Card], count: i32, hand_over: bool) -> (i32, Option<String>) {
+    let mut parts: Vec<(i32, String)> = Vec::new();
 
-    // Check for 15 or 31
-    if count == 15 || count == 31 {
-        score += 2;
+    if count == 15 {
+        parts.push((2, "Fifteen".into()));
+    }
+    if count == 31 {
+        parts.push((2, "Thirty-one".into()));
     }
 
     // Check for pairs, trips, quads
@@ -592,9 +608,9 @@ fn calculate_pegging_score(played_cards: &[Card], count: i32) -> i32 {
             .take_while(|c| c.rank == last_card.rank)
             .count();
         match same_face_count {
-            2 => score += 2,  // Pair
-            3 => score += 6,  // Trips
-            4 => score += 12, // Quads
+            2 => parts.push((2, "Pair".into())),
+            3 => parts.push((6, "Three of a kind".into())),
+            4 => parts.push((12, "Four of a kind".into())),
             _ => {}
         }
     }
@@ -604,12 +620,21 @@ fn calculate_pegging_score(played_cards: &[Card], count: i32) -> i32 {
         if played_cards.len() >= run_length
             && is_run(&played_cards[played_cards.len() - run_length..])
         {
-            score += run_length as i32;
+            parts.push((run_length as i32, format!("Run of {run_length}")));
             break;
         }
     }
 
-    score
+    if hand_over && count != 31 {
+        parts.push((1, "Last card".into()));
+    }
+
+    let score = parts.iter().map(|(points, _)| points).sum();
+    let reason = parts
+        .into_iter()
+        .map(|(_, name)| name)
+        .reduce(|all, name| format!("{all}, {}", name.to_lowercase()));
+    (score, reason)
 }
 
 fn is_run(cards: &[Card]) -> bool {
@@ -619,42 +644,4 @@ fn is_run(cards: &[Card]) -> bool {
     let mut ranks: Vec<u8> = cards.iter().map(|c| c.rank.ordinal()).collect();
     ranks.sort();
     ranks.windows(2).all(|w| w[1] == w[0] + 1)
-}
-
-fn build_scoring_reason(
-    played_cards: &[Card],
-    new_count: i32,
-    score_earned: i32,
-) -> Option<String> {
-    if new_count == 31 {
-        return Some("Thirty-one".to_string());
-    }
-    if new_count == 15 {
-        return Some("Fifteen".to_string());
-    }
-    if score_earned > 0 && played_cards.len() >= 2 {
-        if let Some(last_card) = played_cards.last() {
-            let same_face_count = played_cards
-                .iter()
-                .rev()
-                .take_while(|c| c.rank == last_card.rank)
-                .count();
-            match same_face_count {
-                2 => return Some("Pair".to_string()),
-                3 => return Some("Three of a kind".to_string()),
-                4 => return Some("Four of a kind".to_string()),
-                _ => {
-                    // Check for run
-                    for run_length in (3..=7).rev() {
-                        if played_cards.len() >= run_length
-                            && is_run(&played_cards[played_cards.len() - run_length..])
-                        {
-                            return Some(format!("Run of {}", run_length));
-                        }
-                    }
-                }
-            }
-        }
-    }
-    None
 }

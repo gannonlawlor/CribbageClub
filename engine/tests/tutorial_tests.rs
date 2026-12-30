@@ -204,6 +204,17 @@ fn guided_hand_scores_what_the_coach_teaches() {
         })
         .collect();
     assert_eq!(hands, [("human".into(), 9), ("ai_1".into(), 3)]);
+
+    // The bot lays the eighth card, so the last-card point is its.
+    let last_play = gs.history.iter().rev().find_map(|e| match e {
+        GameHistoryEvent::CardPlayed {
+            player_id,
+            scoring_reason,
+            ..
+        } => Some((player_id.as_str(), scoring_reason.as_deref())),
+        _ => None,
+    });
+    assert_eq!(last_play, Some(("ai_1", Some("Last card"))));
     assert!(gs.history.iter().any(|e| matches!(
         e,
         GameHistoryEvent::CribCounted {
@@ -259,7 +270,8 @@ fn counting_lesson_scores_thirteen() {
 }
 
 /// The pegging lesson's exchange, played card for card, both ways the
-/// learner can order the last two.
+/// learner can order the last two. The learner's final card is the last of the
+/// hand, so it scores 1 on top of its run.
 #[test]
 fn pegging_lesson_exchange_scores_as_taught() {
     let four = c(Rank::Four, Suit::Spades);
@@ -267,8 +279,8 @@ fn pegging_lesson_exchange_scores_as_taught() {
     let five = c(Rank::Five, Suit::Diamonds);
     let six = c(Rank::Six, Suit::Hearts);
     for (last_four, expected) in [
-        ([four, five, three, six], [0, 0, 3, 4]),
-        ([four, six, three, five], [0, 0, 0, 4]),
+        ([four, five, three, six], [0, 0, 3, 5]),
+        ([four, six, three, five], [0, 0, 0, 5]),
     ] {
         let bot = [
             c(Rank::Eight, Suit::Diamonds),
