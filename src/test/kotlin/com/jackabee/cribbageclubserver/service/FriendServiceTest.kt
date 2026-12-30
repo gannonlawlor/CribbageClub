@@ -11,6 +11,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.InjectMocks
 import org.mockito.Mock
+import org.mockito.Spy
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.*
 import java.time.Instant
@@ -41,6 +42,11 @@ class FriendServiceTest {
 
     @Mock
     private lateinit var achievementService: AchievementService
+
+    // The real guard over a repository that knows no deleted accounts.
+    @Spy
+    @Suppress("UnusedPrivateProperty") // Injected into friendService.
+    private var accountGuard = ActiveAccountGuard(mock())
 
     @InjectMocks
     private lateinit var friendService: FriendService

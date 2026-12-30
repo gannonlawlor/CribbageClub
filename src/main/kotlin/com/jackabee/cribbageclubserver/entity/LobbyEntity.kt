@@ -15,7 +15,7 @@ class LobbyEntity(
     val id: String,
 
     @Column(nullable = false)
-    val name: String,
+    var name: String,
 
     @Column(nullable = false)
     val maxPlayers: Int = 2,

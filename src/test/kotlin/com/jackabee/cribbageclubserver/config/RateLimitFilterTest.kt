@@ -173,6 +173,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    fun `rate limits password attempts on account deletion`() {
+        val filter = createFilter(maxRequests = 1)
+        val statuses = List(2) {
+            MockHttpServletResponse().also {
+                filter.doFilter(MockHttpServletRequest("DELETE", "/api/auth/me"), it, MockFilterChain())
+            }.status
+        }
+        assertEquals(listOf(200, 429), statuses)
+    }
+
+    @Test
     fun `does not rate limit the current user endpoint`() {
         val filter = createFilter(maxRequests = 0)
         val response = MockHttpServletResponse()

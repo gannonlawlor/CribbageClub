@@ -24,6 +24,13 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("SELECT u FROM UserEntity u WHERE u.id = :id")
     fun findByIdForUpdate(@Param("id") id: String): UserEntity?
 
+    /** Use through ActiveAccountGuard. Ordered so two callers can't deadlock. */
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT u FROM UserEntity u WHERE u.id IN :ids ORDER BY u.id")
+    fun lockForShare(@Param("ids") ids: Collection<String>): List<UserEntity>
+
+    fun existsByIdInAndDeletedAtIsNotNull(ids: Collection<String>): Boolean
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM UserEntity u WHERE u.email = :email AND u.emailVerifiedAt IS NOT NULL")
     fun findByVerifiedEmailForUpdate(@Param("email") email: String): UserEntity?
@@ -31,7 +38,7 @@ interface UserRepository : JpaRepository<UserEntity, String> {
     @Query("""
         SELECT u FROM UserEntity u
         WHERE LOWER(u.username) LIKE LOWER(CONCAT('%', :query, '%'))
-        AND u.isGuest = false AND u.isBot = false AND u.id <> :excludeId
+        AND u.isGuest = false AND u.isBot = false AND u.deletedAt IS NULL AND u.id <> :excludeId
     """)
     fun searchByUsername(@Param("query") query: String, @Param("excludeId") excludeId: String): List<UserEntity>
 

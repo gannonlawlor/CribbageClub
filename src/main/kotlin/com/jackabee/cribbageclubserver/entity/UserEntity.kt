@@ -54,7 +54,11 @@ class UserEntity(
 
     /** Bump to revoke every JWT issued so far, then call UserAuthStateCache.invalidate. */
     @Column(name = "token_version", nullable = false)
-    var tokenVersion: Int = 0
+    var tokenVersion: Int = 0,
+
+    /** Set once the owner deletes the account; everything identifying is cleared with it. */
+    @Column(nullable = true)
+    var deletedAt: Instant? = null
 ) : Persistable<String> {
 
     @Transient

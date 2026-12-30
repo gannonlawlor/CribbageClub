@@ -39,6 +39,9 @@ class RateLimitFilter(
             "/api/auth/email",
             "/api/auth/email/confirm"
         )
+
+        /** Limited only for DELETE, which checks a password; clients read it freely. */
+        private const val ACCOUNT_PATH = "/api/auth/me"
     }
 
     data class WindowCounter(
@@ -50,7 +53,8 @@ class RateLimitFilter(
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
         // Decoded the way Spring MVC routes it, so "/api/auth/%6cogin" is limited too.
-        return UrlPathHelper.defaultInstance.getPathWithinApplication(request) !in LIMITED_PATHS
+        val path = UrlPathHelper.defaultInstance.getPathWithinApplication(request)
+        return path !in LIMITED_PATHS && !(path == ACCOUNT_PATH && request.method == "DELETE")
     }
 
     override fun doFilterInternal(

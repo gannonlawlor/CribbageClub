@@ -20,13 +20,13 @@ class GameEntity(
     val player1Id: String,
 
     @Column(name = "player1_name", nullable = false)
-    val player1Name: String,
+    var player1Name: String,
 
     @Column(name = "player2_id", nullable = false)
     val player2Id: String,
 
     @Column(name = "player2_name", nullable = false)
-    val player2Name: String,
+    var player2Name: String,
 
     @Column(name = "player1_score", nullable = false)
     var player1Score: Int = 0,

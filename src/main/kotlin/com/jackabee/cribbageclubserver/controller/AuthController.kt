@@ -1,5 +1,6 @@
 package com.jackabee.cribbageclubserver.controller
 
+import com.jackabee.cribbageclubserver.service.AccountDeletionService
 import com.jackabee.cribbageclubserver.service.AccountRecoveryService
 import com.jackabee.cribbageclubserver.service.EmailService
 import com.jackabee.cribbageclubserver.service.UserService
@@ -14,7 +15,8 @@ import org.springframework.web.bind.annotation.*
 class AuthController(
     private val userService: UserService,
     private val accountRecoveryService: AccountRecoveryService,
-    private val emailService: EmailService
+    private val emailService: EmailService,
+    private val accountDeletionService: AccountDeletionService
 ) {
 
     @Operation(summary = "Register a new user account")
@@ -76,6 +78,16 @@ class AuthController(
             pendingEmail = accountRecoveryService.pendingEmail(userId),
             emailAvailable = emailService.isAvailable
         )
+    }
+
+    @Operation(summary = "Permanently delete the account; full accounts must confirm with their password")
+    @DeleteMapping("/me")
+    fun deleteAccount(
+        @RequestBody(required = false) request: DeleteAccountRequest?,
+        @RequestAttribute("userId") userId: String
+    ): MessageResponse {
+        accountDeletionService.deleteAccount(userId, request?.password)
+        return MessageResponse("Your account has been deleted.")
     }
 
     @Operation(summary = "Email a password reset code; the response is the same for any address")
@@ -169,6 +181,9 @@ data class UserInfoResponse(
     /** Whether this server can send email, so clients know to offer recovery setup. */
     val emailAvailable: Boolean = false
 )
+
+/** Guests have no password to send. */
+data class DeleteAccountRequest(val password: String? = null)
 
 data class EmailRequest(val email: String)
 

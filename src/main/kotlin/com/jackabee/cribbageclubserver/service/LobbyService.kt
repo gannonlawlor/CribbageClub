@@ -7,6 +7,8 @@ import com.jackabee.cribbageclubserver.model.lobby.LobbyPlayer
 import com.jackabee.cribbageclubserver.model.lobby.LobbyStatus
 import com.jackabee.cribbageclubserver.model.player.Player
 import com.jackabee.cribbageclubserver.repository.LobbyRepository
+import com.jackabee.cribbageclubserver.websocket.ChallengeCancelledNotification
+import com.jackabee.cribbageclubserver.websocket.ChallengeDeclinedNotification
 import com.jackabee.cribbageclubserver.websocket.GameFoundNotification
 import com.jackabee.cribbageclubserver.websocket.NotificationWebSocketService
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -18,13 +20,15 @@ import java.time.Instant
 import kotlin.random.Random
 
 @Service
+@Suppress("LongParameterList") // Injected collaborators.
 class LobbyService(
     private val gameService: GameService,
     private val lobbyRepository: LobbyRepository,
     private val objectMapper: ObjectMapper,
     private val notificationService: NotificationWebSocketService,
     private val pushNotificationService: PushNotificationService,
-    private val turnTimerService: TurnTimerService
+    private val turnTimerService: TurnTimerService,
+    private val accountGuard: ActiveAccountGuard
 ) {
     private val logger = LoggerFactory.getLogger(LobbyService::class.java)
 
@@ -370,7 +374,55 @@ class LobbyService(
         }
     }
 
+    /**
+     * Takes a deleted account out of every lobby. Waiting ones go away, including
+     * challenges in either direction. Started ones only lose the name, because the
+     * opponent may still be polling for the game id.
+     */
+    @Transactional
+    fun removeDeletedAccount(userId: String) {
+        val incoming = lobbyRepository.findByChallengedUserIdAndStatus(userId, LobbyStatus.WAITING.name)
+        for (entity in incoming) {
+            lobbyRepository.delete(entity)
+            val challengerId = toLobby(entity).players.firstOrNull()?.id ?: continue
+            runAfterCommit {
+                notificationService.sendChallengeDeclinedNotification(
+                    challengerId, ChallengeDeclinedNotification(
+                        lobbyId = entity.id, byUserId = userId, byUsername = DELETED_PLAYER_NAME
+                    )
+                )
+            }
+        }
+
+        val joined = lobbyRepository.findByPlayersJsonContaining(userId)
+            .map { it to toLobby(it) }
+            .filter { (_, lobby) -> lobby.players.any { it.id == userId } }
+        for ((entity, lobby) in joined) {
+            if (lobby.status == LobbyStatus.WAITING) {
+                lobbyRepository.delete(entity)
+                val challengedId = lobby.challengedUserId ?: continue
+                runAfterCommit {
+                    notificationService.sendChallengeCancelledNotification(
+                        challengedId, ChallengeCancelledNotification(lobbyId = entity.id)
+                    )
+                }
+            } else {
+                entity.name = "Game" // Often "<username>'s Challenge".
+                entity.playersJson = objectMapper.writeValueAsString(
+                    lobby.players.map { if (it.id == userId) it.copy(name = DELETED_PLAYER_NAME) else it }
+                )
+            }
+        }
+        lobbyRepository.flush()
+    }
+
     private fun saveLobbyEntity(lobby: Lobby) {
+        accountGuard.whileActive(lobby.players.map { it.id } + listOfNotNull(lobby.challengedUserId)) {
+            writeLobbyEntity(lobby)
+        }
+    }
+
+    private fun writeLobbyEntity(lobby: Lobby) {
         val existing = lobbyRepository.findById(lobby.id).orElse(null)
         if (existing != null) {
             existing.status = lobby.status.name

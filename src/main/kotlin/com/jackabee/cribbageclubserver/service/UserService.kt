@@ -55,6 +55,7 @@ class UserService(
         val user = userRepository.findByUsername(username)
             ?: throw IllegalArgumentException("Invalid username or password")
 
+        require(user.deletedAt == null) { "Invalid username or password" }
         require(!user.isGuest) { "Guest accounts cannot log in. Use upgrade instead." }
 
         if (!passwordEncoder.matches(password, user.passwordHash)) {
@@ -97,8 +98,10 @@ class UserService(
         val address = parseSignupEmail(email)
         require(!userRepository.existsByUsername(username)) { "Username already taken" }
 
-        val user = userRepository.findById(userId).orElse(null)
+        // Locked, so an upgrade can't put details back on an account being deleted.
+        val user = userRepository.findByIdForUpdate(userId)
             ?: throw IllegalArgumentException("User not found")
+        require(user.deletedAt == null) { "User not found" }
         require(user.isGuest) { "Only guest accounts can be upgraded" }
 
         user.username = username
