@@ -6,6 +6,7 @@ import com.jackabee.cribbageclubserver.entity.AccountTokenType
 import com.jackabee.cribbageclubserver.entity.UserEntity
 import com.jackabee.cribbageclubserver.repository.AccountTokenRepository
 import com.jackabee.cribbageclubserver.repository.UserRepository
+import com.jackabee.cribbageclubserver.websocket.LiveWebSocketSessions
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.scheduling.annotation.Scheduled
@@ -39,6 +40,8 @@ class AccountRecoveryService(
     private val jwtService: JwtService,
     private val userAuthStateCache: UserAuthStateCache,
     private val emailService: EmailService,
+    private val deviceTokenService: DeviceTokenService,
+    private val liveSessions: LiveWebSocketSessions,
     transactionManager: PlatformTransactionManager,
     /** Overridden in tests to advance time without sleeping. */
     private val clock: Clock = Clock.systemUTC()
@@ -58,10 +61,16 @@ class AccountRecoveryService(
 
     /** Emails the username if [email] is verified on an account; otherwise does nothing. */
     fun forgotUsername(email: String) = inBackgroundForVerified(email) { user, address ->
-        emailService.sendUsernameReminder(address, user.username)
+        // The code itself goes unused; issuing one applies the per-account limits.
+        issue(user, AccountTokenType.USERNAME_REMINDER, RESET_TTL)?.let {
+            runAfterCommit { emailService.sendUsernameReminder(address, user.username) }
+        }
     }
 
-    /** Sets a new password, signs every existing session out and returns a new one. */
+    /**
+     * Sets a new password, signs every existing session out and returns a new one.
+     * Whoever was signed in stops receiving anything: open sockets close and pushes stop.
+     */
     @Transactional(noRollbackFor = [InvalidCodeException::class]) // Keep the failed-attempt count.
     fun resetPassword(email: String, code: String, newPassword: String): UserService.AuthResponse {
         requireValidPassword(newPassword)
@@ -73,7 +82,9 @@ class AccountRecoveryService(
         user.tokenVersion++
         user.lastLoginAt = clock.instant()
         retireCodes(user)
+        deviceTokenService.unregisterAll(user.id!!)
         userAuthStateCache.invalidate(user.id!!)
+        runAfterCommit { liveSessions.closeAll(user.id!!) }
         logger.info("Password reset for user {}", user.id)
         return jwtService.issueAuthResponse(user)
     }

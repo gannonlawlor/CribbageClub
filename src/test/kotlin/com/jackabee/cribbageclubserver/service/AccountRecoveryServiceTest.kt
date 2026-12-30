@@ -7,14 +7,18 @@ import com.jackabee.cribbageclubserver.testutil.FakeEmailConfig
 import com.jackabee.cribbageclubserver.testutil.FakeMailSenderHolder
 import com.jackabee.cribbageclubserver.testutil.MutableClock
 import com.jackabee.cribbageclubserver.testutil.wrongCode
+import com.jackabee.cribbageclubserver.websocket.LiveWebSocketSessions
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
@@ -46,6 +50,8 @@ class AccountRecoveryServiceTest {
     @Autowired private lateinit var authStates: UserAuthStateCache
     @Autowired private lateinit var mail: FakeMailSenderHolder
     @Autowired private lateinit var clock: Clock
+    @Autowired private lateinit var deviceTokens: DeviceTokenService
+    @MockitoSpyBean private lateinit var liveSessions: LiveWebSocketSessions
 
     private data class Account(val id: String, val username: String, val email: String, val token: String)
 
@@ -84,6 +90,26 @@ class AccountRecoveryServiceTest {
         assertThrows<IllegalArgumentException> { userService.login(account.username, "password123") }
         val login = userService.login(account.username, "newpassword")
         assertEquals(1, jwtService.getTokenVersionFromToken(login.token))
+    }
+
+    @Test
+    fun `a reset closes the account's sockets and stops its pushes`() {
+        val account = registerVerified()
+        val other = registerVerified()
+        deviceTokens.registerToken(account.id, "push-${account.id}", "IOS")
+        deviceTokens.registerToken(other.id, "push-${other.id}", "IOS")
+        val code = resetCode(account)
+
+        assertThrows<InvalidCodeException> { recovery.resetPassword(account.email, wrongCode(code), "newpassword") }
+        verify(liveSessions, never()).closeAll(account.id)
+        assertTrue(deviceTokens.hasTokensForUser(account.id))
+
+        recovery.resetPassword(account.email, code, "newpassword")
+
+        verify(liveSessions).closeAll(account.id)
+        verify(liveSessions, never()).closeAll(other.id)
+        assertFalse(deviceTokens.hasTokensForUser(account.id))
+        assertTrue(deviceTokens.hasTokensForUser(other.id))
     }
 
     @Test
@@ -249,6 +275,22 @@ class AccountRecoveryServiceTest {
         val account = registerVerified()
         recovery.forgotUsername(account.email)
         assertTrue(account.username in mail.sender.to(account.email).last().text!!)
+    }
+
+    @Test
+    fun `username reminders have the same limits as codes, counted separately`() {
+        val account = registerVerified()
+        val before = mail.sender.to(account.email).size
+        repeat(3) { recovery.forgotUsername(account.email) }
+        assertEquals(1, mail.sender.to(account.email).size - before)
+
+        repeat(12) {
+            advance(Duration.ofMinutes(2))
+            recovery.forgotUsername(account.email)
+        }
+        assertEquals(10, mail.sender.to(account.email).size - before)
+
+        recovery.resetPassword(account.email, resetCode(account), "newpassword")
     }
 
     @Test

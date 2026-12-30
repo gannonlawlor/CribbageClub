@@ -121,6 +121,28 @@ class RateLimitFilterTest {
         assertEquals(429, response2.status)
     }
 
+    private fun statusFor(filter: RateLimitFilter, remote: String, forwardedFor: String): Int {
+        val request = MockHttpServletRequest("POST", "/api/auth/login")
+        request.remoteAddr = remote
+        request.addHeader("X-Forwarded-For", forwardedFor)
+        return MockHttpServletResponse().also { filter.doFilter(request, it, MockFilterChain()) }.status
+    }
+
+    @Test
+    fun `a direct client cannot dodge the limit with X-Forwarded-For`() {
+        val filter = createFilter(maxRequests = 1)
+        assertEquals(200, statusFor(filter, "198.51.100.7", "203.0.113.1"))
+        assertEquals(429, statusFor(filter, "198.51.100.7", "203.0.113.2"))
+    }
+
+    @Test
+    fun `behind the proxy only the entry it added counts`() {
+        val filter = createFilter(maxRequests = 1)
+        assertEquals(200, statusFor(filter, "127.0.0.1", "203.0.113.1, 198.51.100.7"))
+        assertEquals(429, statusFor(filter, "127.0.0.1", "203.0.113.2, 198.51.100.7"))
+        assertEquals(200, statusFor(filter, "127.0.0.1", "203.0.113.2, 198.51.100.8"))
+    }
+
     @Test
     fun `returns JSON error body on rate limit`() {
         val filter = createFilter(maxRequests = 0)

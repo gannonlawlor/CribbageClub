@@ -4,12 +4,12 @@ Future features with completed technical plans, ordered by suggested priority. E
 
 | # | Feature | Plan | Status | Why this priority |
 |---|---------|------|--------|-------------------|
-| 1 | Account recovery — forgot password/username, required verified email | [plans/account-recovery.md](plans/account-recovery.md) | Planned | Launch blocker: no recovery path exists; also fixes irrevocable 90-day JWTs (`token_version`) |
-| 2 | Admin user management + account deletion | [plans/admin-controls.md](plans/admin-controls.md) | Planned | Contains the App Store 5.1.1(v) **account deletion** launch blocker; roles, bans, audit log, web admin UI |
-| 3 | In-app notifications + notification center | [plans/notification-center.md](plans/notification-center.md) | Planned | Replaces the mount-time-only dot with live banners, persisted feed, unread nav badge |
-| 4 | Play while you wait (quick-match multitasking) | [plans/play-while-waiting.md](plans/play-while-waiting.md) | Planned | Background/roam during matchmaking with push + local notification when the game is ready |
-| 5 | Interactive cribbage tutorial | [plans/tutorial.md](plans/tutorial.md) | Planned | Removable "Learn cribbage" home tile; 8 lessons + guided real hand vs easy bot |
-| 6 | Launch asset & icon pipeline | [plans/launch-assets.md](plans/launch-assets.md) | Planned | Complete asset inventory with Gemini prompts (store art, 25 achievement glyphs, 16 avatars, web favicon/og) — needed before store submission, independent of the rest |
+| 1 | Account recovery — forgot password/username, required verified email | [plans/account-recovery.md](plans/account-recovery.md) | Built on `claude/launch-prep`, unreleased | Launch blocker: no recovery path exists; also fixes irrevocable 90-day JWTs (`token_version`) |
+| 2 | Admin user management + account deletion | [plans/admin-controls.md](plans/admin-controls.md) | Account deletion built on `claude/launch-prep`, unreleased; admin tools planned | Contains the App Store 5.1.1(v) **account deletion** launch blocker; roles, bans, audit log, web admin UI |
+| 3 | In-app notifications + notification center | [plans/notification-center.md](plans/notification-center.md) | Built on `claude/launch-prep`, unreleased | Replaces the mount-time-only dot with live banners, persisted feed, unread nav badge |
+| 4 | Play while you wait (quick-match multitasking) | [plans/play-while-waiting.md](plans/play-while-waiting.md) | Built on `claude/launch-prep`, unreleased | Background/roam during matchmaking with push + local notification when the game is ready |
+| 5 | Interactive cribbage tutorial | [plans/tutorial.md](plans/tutorial.md) | Built on `claude/launch-prep`, unreleased | Removable "Learn cribbage" home tile; 8 lessons + guided real hand vs easy bot |
+| 6 | Launch asset & icon pipeline | [plans/launch-assets.md](plans/launch-assets.md) | In progress: achievement glyphs, Play feature graphic and some avatars missing | Complete asset inventory with Gemini prompts (store art, 25 achievement glyphs, 16 avatars, web favicon/og) — needed before store submission, independent of the rest |
 
 ## Cross-plan coordination
 

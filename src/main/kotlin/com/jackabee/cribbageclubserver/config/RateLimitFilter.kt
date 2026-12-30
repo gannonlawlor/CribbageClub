@@ -42,6 +42,8 @@ class RateLimitFilter(
 
         /** Limited only for DELETE, which checks a password; clients read it freely. */
         private const val ACCOUNT_PATH = "/api/auth/me"
+
+        private val LOOPBACK = setOf("127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
     }
 
     data class WindowCounter(
@@ -89,8 +91,14 @@ class RateLimitFilter(
         filterChain.doFilter(request, response)
     }
 
+    /**
+     * Anyone can send X-Forwarded-For, so it only counts from a proxy on this host
+     * (Tailscale shares the app's network namespace), and only the last entry, which
+     * is the one that proxy added.
+     */
     private fun getClientIp(request: HttpServletRequest): String {
-        return request.getHeader("X-Forwarded-For")?.split(",")?.firstOrNull()?.trim()
-            ?: request.remoteAddr
+        if (request.remoteAddr !in LOOPBACK) return request.remoteAddr
+        val forwarded = request.getHeaders("X-Forwarded-For").toList().lastOrNull()
+        return forwarded?.substringAfterLast(",")?.trim()?.ifEmpty { null } ?: request.remoteAddr
     }
 }

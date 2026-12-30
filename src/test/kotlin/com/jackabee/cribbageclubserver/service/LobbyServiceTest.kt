@@ -1,5 +1,6 @@
 package com.jackabee.cribbageclubserver.service
 
+import com.jackabee.cribbageclubserver.model.game.TimeControl
 import com.jackabee.cribbageclubserver.model.lobby.LobbyStatus
 import com.jackabee.cribbageclubserver.repository.LobbyRepository
 import org.junit.jupiter.api.Test
@@ -253,6 +254,34 @@ class LobbyServiceTest {
         } finally {
             sessionRegistry.unregisterConnection("session-$userId")
         }
+    }
+
+    private fun searchesOf(userId: String) = lobbyService.listPublicWaitingLobbies()
+        .filter { lobby -> lobby.players.any { it.id == userId } }
+
+    @Test
+    fun `asking for a quick match again keeps one search`() {
+        val userId = "again-${UUID.randomUUID()}"
+        lobbyRepository.deleteAll() // Leave nobody else to be matched with.
+
+        val first = lobbyService.quickMatch(userId, "Alice", TimeControl.RAPID)
+        val second = lobbyService.quickMatch(userId, "Alice", TimeControl.RAPID)
+        assertEquals(first.lobby.id, second.lobby.id)
+        assertEquals(1, searchesOf(userId).size)
+
+        lobbyService.quickMatch(userId, "Alice", TimeControl.BLITZ)
+        assertEquals(listOf(TimeControl.BLITZ), searchesOf(userId).map { it.timeControl })
+    }
+
+    @Test
+    fun `a quick match leaves the player's own custom lobby alone`() {
+        val userId = "custom-${UUID.randomUUID()}"
+        lobbyRepository.deleteAll()
+        val custom = lobbyService.createLobby("Custom", userId, "Alice")
+
+        val search = lobbyService.quickMatch(userId, "Alice")
+
+        assertEquals(setOf(custom.id, search.lobby.id), searchesOf(userId).map { it.id }.toSet())
     }
 
     @Test

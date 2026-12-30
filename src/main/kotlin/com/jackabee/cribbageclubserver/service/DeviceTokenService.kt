@@ -48,6 +48,12 @@ class DeviceTokenService(
         logger.info("Unregistered device token for user {}", userId)
     }
 
+    /** Stops pushes to every device [userId] signed in on, until each signs in again. */
+    @Transactional
+    fun unregisterAll(userId: String) {
+        deviceTokenRepository.deleteByUserId(userId)
+    }
+
     fun getTokensForUser(userId: String): List<DeviceTokenEntity> {
         return deviceTokenRepository.findByUserId(userId)
     }

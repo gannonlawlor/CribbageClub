@@ -13,7 +13,14 @@ import jakarta.persistence.Version
 import org.springframework.data.domain.Persistable
 import java.time.Instant
 
-enum class AccountTokenType { PASSWORD_RESET, EMAIL_VERIFY, EMAIL_CHANGE }
+enum class AccountTokenType {
+    PASSWORD_RESET,
+    EMAIL_VERIFY,
+    EMAIL_CHANGE,
+
+    /** Not a code anyone can use: a record that a reminder was sent, so they can be limited. */
+    USERNAME_REMINDER
+}
 
 /** A one-time code sent by email. Only its hash is stored. */
 @Entity

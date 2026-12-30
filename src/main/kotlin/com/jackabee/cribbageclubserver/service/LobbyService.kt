@@ -119,6 +119,8 @@ class LobbyService(
     /**
      * Quick-match: finds a waiting public non-challenge lobby or creates one.
      * If a match is found, joins it (auto-starting if full). Otherwise creates a new public lobby.
+     * A player has one search at a time: asking again returns it, or replaces it when
+     * the time control differs.
      *
      * @param userId The ID of the player
      * @param username The name of the player
@@ -128,26 +130,28 @@ class LobbyService(
     fun quickMatch(userId: String, username: String, timeControl: TimeControl? = null): JoinByCodeResult {
         val wanted = timeControl ?: turnTimerService.defaultTimeControl()
 
+        val (mine, others) = lobbyRepository
+            .findByStatusAndIsPrivateFalseAndChallengedUserIdIsNull(LobbyStatus.WAITING.name)
+            .partition { entity -> toLobby(entity).players.any { it.id == userId } }
+        val searches = mine.filter { it.isQuickMatch }.map { toLobby(it) }
+        val current = searches.firstOrNull { it.timeControl == wanted }
+        if (current != null) return JoinByCodeResult(lobby = current)
+        searches.forEach { leaveLobby(it.id, userId) }
+
         // Only match players who asked for the same time control — nobody should be
         // dropped into a blitz game after requesting a casual one.
-        val waitingLobbies = lobbyRepository
-            .findByStatusAndIsPrivateFalseAndChallengedUserIdIsNull(LobbyStatus.WAITING.name)
-            .map { toLobby(it) }
-            .filter { lobby -> lobby.players.none { it.id == userId } }
-            .filter { it.timeControl == wanted }
-
-        if (waitingLobbies.isNotEmpty()) {
-            val match = waitingLobbies.first()
+        val match = others.map { toLobby(it) }.firstOrNull { it.timeControl == wanted }
+        return if (match != null) {
             logger.info("Quick-match: user {} joining existing {} lobby {}", username, wanted, match.id)
-            return joinLobbyById(match.id, userId, username)
+            joinLobbyById(match.id, userId, username)
+        } else {
+            val lobby = createLobby(
+                "Quick Game", userId, username,
+                isPrivate = false, timeControl = wanted, isQuickMatch = true
+            )
+            logger.info("Quick-match: user {} created new {} lobby {}", username, wanted, lobby.id)
+            JoinByCodeResult(lobby = lobby)
         }
-
-        val lobby = createLobby(
-            "Quick Game", userId, username,
-            isPrivate = false, timeControl = wanted, isQuickMatch = true
-        )
-        logger.info("Quick-match: user {} created new {} lobby {}", username, wanted, lobby.id)
-        return JoinByCodeResult(lobby = lobby)
     }
 
     /**

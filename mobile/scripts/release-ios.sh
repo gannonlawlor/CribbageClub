@@ -1,6 +1,6 @@
 #!/bin/bash
 # Release iOS build: version bump → build IPA → git commit + tag → push → TestFlight upload
-set -e
+set -eo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MOBILE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
