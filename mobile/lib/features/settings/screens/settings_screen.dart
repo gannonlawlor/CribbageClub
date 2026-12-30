@@ -8,6 +8,7 @@ import '../../../core/auth/auth_provider.dart';
 import '../../../core/services/settings_provider.dart';
 import '../../../shared/widgets/cc_bottom_nav.dart';
 import '../../game/widgets/game_settings_sheet.dart';
+import '../widgets/delete_account_dialog.dart';
 
 /// Settings tab (design comp 3d): grouped sections with caption headers.
 class SettingsScreen extends ConsumerWidget {
@@ -158,6 +159,18 @@ class SettingsScreen extends ConsumerWidget {
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
+                      ),
+                    ),
+                  ),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => showDeleteAccountDialog(
+                        context,
+                        isGuest: auth.isGuest,
+                      ),
+                      child: Text(
+                        'Delete account',
+                        style: TextStyle(color: colors.error, fontSize: 14),
                       ),
                     ),
                   ),

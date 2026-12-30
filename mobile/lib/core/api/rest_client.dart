@@ -158,6 +158,11 @@ class RestClient {
     return AccountInfo.fromJson(response.data as Map<String, dynamic>);
   }
 
+  /// Permanently deletes the account. Guests have no [password] to send.
+  Future<void> deleteAccount(String? password) async {
+    await _dio.delete('/api/auth/me', data: {'password': ?password});
+  }
+
   // Account recovery
 
   /// Returns the server's confirmation, the same whether or not [email] is

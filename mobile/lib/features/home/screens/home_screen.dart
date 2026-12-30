@@ -61,6 +61,8 @@ class _BotDifficultyNotifier extends StateNotifier<String> {
 // Active games provider — fetches from /api/games/me (only when logged in).
 // Kept alive so returning to the Play tab doesn't re-load and shift layout.
 final _activeGamesProvider = FutureProvider<List<GameState>>((ref) async {
+  // Refetch when the account changes, or the next one sees these games.
+  ref.watch(authProvider.select((a) => a.userId));
   final auth = ref.read(authProvider);
   if (!auth.isLoggedIn) return [];
   final restClient = ref.read(restClientProvider);
